@@ -444,7 +444,7 @@
       scoreSource.textContent = `G${String(recordIndex + 1).padStart(2, '0')}：${record.date || ''}`;
     }
 
-    function updateSaveButtonLabel() {
+    function currentScoreMatchesHistory() {
       const record = historyRecords.find(item => item.id === editingHistoryId);
       const sameRounds = record && record.rounds.length === rounds.length && record.rounds.every((round, roundIndex) => {
         const currentRoundShots = rounds[roundIndex];
@@ -453,7 +453,11 @@
           return current && ['x', 'y', 'shotId', 'clusterId', 'motherId'].every(key => current[key] === shot[key]);
         });
       });
-      saveScoreButton.textContent = sameRounds && record.distance === currentDistance ? '記録 ✓' : '記録';
+      return Boolean(sameRounds && record.distance === currentDistance);
+    }
+
+    function updateSaveButtonLabel() {
+      saveScoreButton.textContent = currentScoreMatchesHistory() ? '記録 ✓' : '記録';
     }
 
     function saveCurrentScore() {
@@ -511,7 +515,10 @@
     }
 
     function startNextGame() {
-      if (!isFullGame(rounds) || !saveCurrentScore()) return;
+      if (!isFullGame(rounds)) return;
+      const needsRecordingSound = !currentScoreMatchesHistory();
+      if (!saveCurrentScore()) return;
+      if (needsRecordingSound) playSound('tap');
       const currentIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
       const nextRecord = currentIndex >= 0 ? historyRecords[currentIndex + 1] : null;
       if (nextRecord) {
