@@ -18,6 +18,8 @@
     .back-link { position:absolute; left:calc(-20px - max(0px, (100vw - 560px)/2)); top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; color:var(--green); border-radius:50%; text-decoration:none; -webkit-tap-highlight-color:transparent; }
     .back-link:active { background:#dce8df; }
     .back-link svg { display:block; width:30px; height:30px; }
+    .history-top-button { position:absolute; right:calc(-20px - max(0px, (100vw - 560px)/2)); top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:0; border:0; border-radius:0; background:transparent; color:#16745b; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .history-top-button svg { display:block; width:30px; height:30px; }
     h1 { font-size:36px; margin:5px 0; }
     .intro { color:var(--muted); font-size:16px; margin:0; font-weight:700;}
     .target-wrap { position:relative; }
@@ -76,7 +78,7 @@
     .history-title { text-align:left; margin:0; font-size:24px; line-height:30px; }
     .history-overall-average { position:absolute; left:240px; bottom:0; color:#e32636; font-size:24px; line-height:30px; font-weight:800; white-space:nowrap; }
     .history-overall-average span { display:inline-block; width:46px; text-align:center; font-size:22px; line-height:30px; }
-    .history-overall-average small { font-size:17.6px; line-height:30px; font-weight:800; }
+    .history-overall-average small { position:absolute; top:0; right:100%; font-size:17.6px; line-height:30px; font-weight:800; white-space:nowrap; }
     .history-table-wrap { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
     #history-table { width:506px; min-width:506px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; border-left:2px solid #83b96b; border-top:2px solid #83b96b; }
     #history-table th, #history-table td { border-right:1px solid #83b96b; border-bottom:1px solid #83b96b; padding:5px 2px; text-align:center; white-space:nowrap; overflow:hidden; }
@@ -138,6 +140,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2 2 12l8 10v-5h12V7H10z" fill="#ffeb3b" stroke="#c62828" stroke-width="1.4" stroke-linejoin="miter"/></svg>
         </a>
         <h1>Score Board</h1>
+        <button id="history-top-button" class="history-top-button" type="button" aria-label="スコア履歴表を開く" title="履歴表">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2 22 12 14 22v-5H2V7h12z" fill="#ffeb3b" stroke="#c62828" stroke-width="1.4" stroke-linejoin="miter"/></svg>
+        </button>
       </div>
       <p class="intro">的をタップして「着矢点」を記録します</p>
     </header>
@@ -216,7 +221,7 @@
     </div>
     <div class="history-heading">
       <h2 class="history-title">スコア履歴表</h2>
-      <div class="history-overall-average"><span id="history-overall-average">---</span><small>(=avg.)</small></div>
+      <div class="history-overall-average"><small>avg.=&gt;</small><span id="history-overall-average">---</span></div>
     </div>
     <div class="history-table-wrap">
       <table id="history-table" aria-label="保存したスコア履歴">
@@ -240,6 +245,7 @@
     const clearAllButton = document.querySelector('#clear-all');
     const saveScoreButton = document.querySelector('#save-score');
     const openHistoryButton = document.querySelector('#open-history');
+    const historyTopButton = document.querySelector('#history-top-button');
     const mainScreen = document.querySelector('main');
     const historyScreen = document.querySelector('#history-screen');
     const historyRows = document.querySelector('#history-rows');
@@ -1249,6 +1255,7 @@
       if (document.visibilityState === 'hidden') persistBoardState();
     });
     openHistoryButton.addEventListener('click', showHistory);
+    historyTopButton.addEventListener('click', showHistory);
     historyBackButton.addEventListener('click', showBoard);
     historyUpdateButton.addEventListener('click', loadSelectedHistory);
     historyClearAllButton.addEventListener('click', clearAllHistory);
