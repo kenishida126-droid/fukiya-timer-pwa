@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f1">
+  <title>スポーツ吹矢ノート — 着矢記録</title>
+  <style>
+    :root { color-scheme: light; --ink:#20332e; --muted:#687a73; --green:#16745b; --paper:#f4f6f1; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    main { width:min(100%,560px); margin:auto; padding:26px 20px 30px; }
+    header { position:relative; text-align:center; margin-bottom:20px; }
+    .credit { position:absolute; z-index:2; top:-20px; right:0; margin:0; color:#c62828; font-size:14px; font-weight:700; line-height:1; text-align:right; white-space:nowrap; }
+    .eyebrow { font-size:18px; letter-spacing:.14em; color:var(--green); font-weight:700; }
+    h1 { font-size:36px; margin:5px 0; }
+    .intro { color:var(--muted); font-size:16px; margin:0; font-weight:700;}
+    .target-wrap { position:relative; }
+    .analysis-button, .browse-button { position:absolute; z-index:5; bottom:10px; width:68px; height:30px; padding:2px 4px; border:1px solid #c62828; border-radius:999px; background:#00ff00; color:#c62828; font-size:20px; line-height:1; }
+    .analysis-button { left:10px; }
+    .browse-button { right:10px; background:#579bd2; color:#fff; }
+    .round-analysis-legend { display:flex; justify-content:center; flex-wrap:wrap; gap:6px 10px; margin:7px auto 0; font-size:clamp(12px, 3.6vw, 16px); font-weight:700; }
+    .round-analysis-legend[hidden] { display:none; }
+    .round-color-key { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+    .round-color-dot { width:1.3em; height:1.3em; border:3px solid currentColor; border-radius:50%; flex:none; }
+    .score-meta-row { position:absolute; z-index:10; top:calc(-1em - 4px); left:10px; right:10px; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+    .score-source { margin:0; color:#c62828; font-size:20px; font-weight:700; line-height:1; text-align:left; white-space:nowrap; }
+    .distance-picker { position:relative; flex:none; transform:translateY(-8px); }
+    .distance-button { position:relative; width:68px; height:30px; padding:2px 14px 2px 8px; border:1.5px solid #c62828; border-radius:999px; background:#ffeb3b; color:#c62828; font-size:20px; line-height:1; text-align:center; }
+    .distance-button::after { content:"▾"; position:absolute; right:7px; top:50%; transform:translateY(-52%); font-size:10px; }
+    .distance-menu { position:absolute; z-index:20; top:calc(100% + 5px); right:0; width:96px; padding:4px; border:1px solid #9da9a5; border-radius:8px; background:#fff; box-shadow:0 4px 12px #0003; }
+    .distance-menu[hidden] { display:none; }
+    .distance-option { display:block; width:100%; padding:8px 5px; border-radius:4px; background:#fff; color:var(--ink); font-size:16px; line-height:1.2; text-align:center; }
+    .distance-option[aria-selected="true"] { background:#fff2a8; color:#c62828; }
+    .card { background:transparent; border-radius:0; padding:18px; box-shadow:none; }
+    .target-wrap { width:calc(100vw - 8px); margin:0 calc(50% - 50vw + 4px); }
+    #target { display:block; width:100%; height:auto; cursor:crosshair; user-select:none; touch-action:pan-x pan-y pinch-zoom; }
+    #target .shot-mark, #target .shot-mark * { touch-action:none; }
+    .mark-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:8px auto 0; font-size:clamp(12px, 3.6vw, 16px); }
+    .legend-item { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+    .legend-symbol { width:1.3em; height:1.3em; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid #111; border-radius:50%; flex:none; font-weight:900; line-height:1; }
+    .legend-single { background:#25e2ef; color:#111; }
+    .legend-double { background:#ffeb3b; color:#c62828; }
+    .legend-triple { background:#00ff00; color:#c62828; }
+    .w-score { color:#c62828; font-weight:900; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; width:min(100%,420px); margin:14px auto 20px; gap:10px; }
+    button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:12px 20px; cursor:pointer; }
+    #undo { color:#fff; background:#405b78; }
+    #next-set { color:#fff; background:#596f91; }
+    .actions button { padding:12px 4px; font-size:clamp(14px, 5vw, 30px); white-space:nowrap; }
+    .clear-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:min(100%,420px); margin:12px auto 0; }
+    .clear-actions button { padding:10px 4px; font-size:clamp(16px, 5.5vw, 24px); white-space:nowrap; }
+    #clear-round { color:#fff; background:var(--green); }
+    #clear-all { color:#c62828; background:#ffeb3b; }
+    .history-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:min(100%,420px); margin:10px auto 0; }
+    .history-actions button { padding:10px 4px; font-size:clamp(17px, 5.5vw, 24px); white-space:nowrap; }
+    #save-score { color:#fff; background:#405b78; }
+    #open-history { color:#fff; background:#16745b; }
+    #history-screen { width:min(100%,760px); height:100vh; height:100dvh; margin:auto; padding:18px 10px 16px; display:flex; flex-direction:column; overflow:hidden; }
+    #history-screen[hidden] { display:none; }
+    .history-toolbar { display:flex; justify-content:center; gap:10px; margin-bottom:14px; }
+    .history-toolbar button { min-width:100px; font-size:18px; }
+    #history-back { background:#858585; color:#fff; }
+    #history-update { background:#579bd2; color:#fff; }
+    #history-delete { background:#ffeb3b; color:#c62828; }
+    .history-bottom-actions { display:flex; justify-content:center; gap:10px; padding:10px 0 2px; flex:none; }
+    .history-bottom-actions button { width:130px; min-width:130px; font-size:18px; }
+    #history-clear-all { background:#ffeb3b; color:#c62828; border:2px solid #c62828; }
+    #history-undo-clear { background:#fff; color:#c62828; border:2px solid #c62828; }
+    .history-heading { position:relative; height:30px; margin:4px 0 3px; }
+    .history-title { text-align:left; margin:0; font-size:24px; line-height:30px; }
+    .history-overall-average { position:absolute; left:240px; bottom:0; color:#e32636; font-size:24px; line-height:30px; font-weight:800; white-space:nowrap; }
+    .history-overall-average span { display:inline-block; width:46px; text-align:center; font-size:22px; line-height:30px; }
+    .history-overall-average small { font-size:17.6px; line-height:30px; font-weight:800; }
+    .history-table-wrap { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+    #history-table { width:506px; min-width:506px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; border-left:2px solid #83b96b; border-top:2px solid #83b96b; }
+    #history-table th, #history-table td { border-right:1px solid #83b96b; border-bottom:1px solid #83b96b; padding:5px 2px; text-align:center; white-space:nowrap; overflow:hidden; }
+    #history-table th { position:sticky; top:0; z-index:2; background:#e7f0e2; color:var(--ink); font-weight:500; border-top:2px solid #83b96b; box-shadow:0 1px 0 #83b96b; }
+    #history-table tr > :first-child { border-left:2px solid #83b96b; }
+    #history-table tr > :last-child { border-right:2px solid #83b96b; }
+    #history-table tbody tr:last-child td { border-bottom:2px solid #83b96b; }
+    #history-table td { height:36px; }
+    #history-table tbody td:nth-child(n+2):nth-child(-n+8) { font-weight:800; }
+    #history-table tbody tr { cursor:pointer; }
+    #history-table tbody tr.selected td { background:#fff2c9; }
+    #history-table td.score-high { color:#e32636; font-weight:800; }
+    #history-table tbody tr td.round-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
+    #history-table tbody tr td.round-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
+    #history-table tbody tr td.round-under25 { background:#111; color:#fff; font-weight:800; }
+    #history-table tbody tr td.total-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
+    #history-table tbody tr td.total-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
+    #history-table tbody tr td.total-under150 { background:#111; color:#fff; font-weight:800; }
+    #history-table td.avg-cell { color:#438de2; font-weight:700; }
+    #history-table th:last-child, #history-table td:last-child { padding-left:7px; padding-right:7px; }
+    .history-empty { text-align:center; color:var(--muted); padding:22px 8px; }
+    button:disabled { opacity:.45; cursor:default; }
+    .score-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:0 0 8px; }
+    .score-title { font-size:24px; margin:0; }
+    .average { font-size:24px; font-weight:800; white-space:nowrap; }
+    .average[hidden] { display:none; }
+    .average-value { color:#c62828; }
+    .score-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(18px, 6vw, 30px); }
+    th, td { border:1px solid #d8d8d8; padding:9px 5px; text-align:center; white-space:nowrap; }
+    th { background:#9a9a9a; color:#fff; font-weight:700; }
+    th:first-child, td:first-child { width:22%; }
+    th:nth-child(2), td:nth-child(2) { width:38%; }
+    th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { width:20%; }
+    td:nth-child(2) { text-align:left; font-weight:800; letter-spacing:.06em; }
+    td:last-child { color:#438de2; font-weight:800; }
+    #score-rows tr { cursor:pointer; }
+    #score-rows tr.locked { opacity:.42; cursor:not-allowed; }
+    #score-rows tr.selected td { background:#fff2c9; }
+    #score-rows td.score-end-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
+    #score-rows td.score-end-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
+    #score-rows td.score-end-under25 { background:#111; color:#fff; font-weight:800; }
+    #score-rows td:nth-child(2), #score-rows tr.selected td:nth-child(2) { color:var(--ink); }
+    #score-rows td:nth-child(2) .w-score { color:#c62828; }
+    #score-rows tr:active td { background:#ffebad; }
+    #score-rows tr.selected td.score-end-perfect, #score-rows tr:active td.score-end-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; }
+    #score-rows tr.selected td.score-end-silver, #score-rows tr:active td.score-end-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; }
+    #score-rows tr.selected td.score-end-under25, #score-rows tr:active td.score-end-under25 { background:#111; color:#fff; }
+    .boundary-note { margin:9px 0 0; text-align:center; font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="credit">ver.1.0　by Ken.Ishida</div>
+      <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
+      <h1>Score Board</h1>
+      <p class="intro">的をタップして「着矢点」を記録します</p>
+    </header>
+    <section class="card" aria-label="着矢記録">
+      <div class="target-wrap">
+        <svg id="target" viewBox="0 0 260 260" role="img" aria-label="25センチ角の白地を画面幅いっぱいに近く表示。中心から黒点1センチ、白地7点6センチ、赤地5点12センチ、白地3点18センチ、黒地1点24センチ。外側は緑地">
+          <defs><filter id="shot-shadow" x="-80%" y="-80%" width="260%" height="260%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#222" flood-opacity=".55"/></filter></defs>
+          <rect x="0" y="0" width="260" height="260" fill="#16804d"/>
+          <rect x="5" y="5" width="250" height="250" fill="#fff"/>
+          <circle cx="130" cy="130" r="120" fill="#111"/>
+          <circle cx="130" cy="130" r="90" fill="#fff"/>
+          <circle cx="130" cy="130" r="60" fill="#df2738"/>
+          <circle cx="130" cy="130" r="30" fill="#fff"/>
+          <circle cx="130" cy="130" r="5" fill="#111"/>
+          <text id="round-label" x="11" y="23" fill="#c62828" font-size="15" font-weight="800" font-family="system-ui, sans-serif" pointer-events="none" aria-hidden="true">Rnd.1</text>
+          <text id="view-mode-label" x="249" y="23" text-anchor="end" fill="#c62828" font-size="15" font-weight="800" font-family="system-ui, sans-serif" pointer-events="none" aria-hidden="true"></text>
+          <g aria-hidden="true" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle" fill="#20272c" stroke="#20272c" stroke-width=".25" paint-order="stroke fill">
+            <g><circle cx="130" cy="25" r="7.5" fill="#edf3ff"/><text x="130" y="28">1</text></g>
+            <g><circle cx="130" cy="55" r="7.5" fill="#f7f8ff" stroke="#89919a" stroke-width=".7"/><text x="130" y="58">3</text></g>
+            <g><circle cx="130" cy="85" r="7.5" fill="#edf3ff"/><text x="130" y="88">5</text></g>
+            <g><circle cx="130" cy="110" r="7.5" fill="#f7f8ff" stroke="#89919a" stroke-width=".7"/><text x="130" y="113">7</text></g>
+          </g>
+          <g id="shots"></g>
+        </svg>
+        <button id="analysis-button" class="analysis-button" type="button" aria-pressed="false" disabled>分析</button>
+        <button id="browse-button" class="browse-button" type="button" aria-pressed="false">閲覧</button>
+        <div class="score-meta-row">
+          <span id="score-source" class="score-source">New Score</span>
+          <div class="distance-picker">
+            <button id="distance-button" class="distance-button" type="button" aria-label="吹矢距離" aria-haspopup="listbox" aria-expanded="false">10m</button>
+            <div id="distance-menu" class="distance-menu" role="listbox" aria-label="吹矢距離" hidden>
+              <button class="distance-option" type="button" role="option" data-distance="10m">10m</button>
+              <button class="distance-option" type="button" role="option" data-distance="9m">9m</button>
+              <button class="distance-option" type="button" role="option" data-distance="8m">8m</button>
+              <button class="distance-option" type="button" role="option" data-distance="7m">7m</button>
+              <button class="distance-option" type="button" role="option" data-distance="6m">6m</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="round-analysis-legend" class="round-analysis-legend" aria-label="Roundごとの着矢点色" hidden></div>
+      <div class="mark-legend" aria-label="着矢記号の凡例">
+        <span class="legend-item"><span class="legend-symbol legend-single">1</span>:単独矢</span>
+        <span class="legend-item"><span class="legend-symbol legend-double">2</span>:W矢(2本)</span>
+        <span class="legend-item"><span class="legend-symbol legend-triple">3</span>:W矢(3本以上)</span>
+      </div>
+      <div class="actions">
+        <button id="undo" type="button" disabled>1矢戻す</button>
+        <button id="next-set" type="button" disabled>次のRoundへ</button>
+      </div>
+      <div class="score-heading">
+        <h2 class="score-title">スコア表</h2>
+        <div id="average" class="average" hidden>avg.= <span id="average-value" class="average-value"></span></div>
+      </div>
+      <div class="score-wrap">
+        <table aria-label="ラウンドごとのスコア">
+          <thead><tr><th>Rnd.</th><th>Shots</th><th>End</th><th>Acc</th></tr></thead>
+          <tbody id="score-rows"></tbody>
+        </table>
+      </div>
+      <div class="clear-actions">
+        <button id="clear-round" type="button">Rnd. Clear</button>
+        <button id="clear-all" type="button">All Clear</button>
+      </div>
+      <div class="history-actions">
+        <button id="save-score" type="button">記録</button>
+        <button id="open-history" type="button">履歴表</button>
+      </div>
+    </section>
+  </main>
+  <section id="history-screen" aria-label="スコア履歴表" hidden>
+    <div class="history-toolbar">
+      <button id="history-back" type="button">戻る</button>
+      <button id="history-update" type="button" disabled>更新</button>
+      <button id="history-delete" type="button" disabled>削除</button>
+    </div>
+    <div class="history-heading">
+      <h2 class="history-title">スコア履歴表</h2>
+      <div class="history-overall-average"><span id="history-overall-average">---</span><small>(=avg.)</small></div>
+    </div>
+    <div class="history-table-wrap">
+      <table id="history-table" aria-label="保存したスコア履歴">
+        <colgroup><col style="width:30px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:46px"><col style="width:56px"><col style="width:52px"><col style="width:112px"></colgroup>
+        <thead><tr><th>G</th><th>1R</th><th>2R</th><th>3R</th><th>4R</th><th>5R</th><th>6R</th><th>合計</th><th>avg.</th><th>距離</th><th>日時</th></tr></thead>
+        <tbody id="history-rows"></tbody>
+      </table>
+      <p id="history-empty" class="history-empty" hidden>履歴はまだありません</p>
+    </div>
+    <div class="history-bottom-actions">
+      <button id="history-clear-all" type="button">全消去</button>
+      <button id="history-undo-clear" type="button" hidden>消去取消</button>
+    </div>
+  </section>
+  <script>
+    const svg = document.querySelector('#target');
+    const shotsGroup = document.querySelector('#shots');
+    const undoButton = document.querySelector('#undo');
+    const nextButton = document.querySelector('#next-set');
+    const clearRoundButton = document.querySelector('#clear-round');
+    const clearAllButton = document.querySelector('#clear-all');
+    const saveScoreButton = document.querySelector('#save-score');
+    const openHistoryButton = document.querySelector('#open-history');
+    const mainScreen = document.querySelector('main');
+    const historyScreen = document.querySelector('#history-screen');
+    const historyRows = document.querySelector('#history-rows');
+    const historyEmpty = document.querySelector('#history-empty');
+    const historyOverallAverage = document.querySelector('#history-overall-average');
+    const historyBackButton = document.querySelector('#history-back');
+    const historyUpdateButton = document.querySelector('#history-update');
+    const historyDeleteButton = document.querySelector('#history-delete');
+    const historyClearAllButton = document.querySelector('#history-clear-all');
+    const historyUndoClearButton = document.querySelector('#history-undo-clear');
+    const scoreSource = document.querySelector('#score-source');
+    const distanceButton = document.querySelector('#distance-button');
+    const distanceMenu = document.querySelector('#distance-menu');
+    const distanceOptions = Array.from(document.querySelectorAll('.distance-option'));
+    const analysisButton = document.querySelector('#analysis-button');
+    const browseButton = document.querySelector('#browse-button');
+    const roundAnalysisLegend = document.querySelector('#round-analysis-legend');
+    const ROUND_COLORS = ['#0057ff', '#9c27b0', '#ff6d00', '#ff1493', '#8d6e63', '#26a69a'];
+    const roundLabel = document.querySelector('#round-label');
+    const viewModeLabel = document.querySelector('#view-mode-label');
+    const scoreRows = document.querySelector('#score-rows');
+    const average = document.querySelector('#average');
+    const averageValue = document.querySelector('#average-value');
+    const rounds = Array.from({length: 6}, () => []);
+    let currentRound = 0;
+    let shots = rounds[currentRound];
+    let analysisMode = false;
+    let browsingMode = false;
+    let analysisOriginState = null;
+    let analysisOriginIndex = null;
+    let analysisViewIndex = null;
+    let modeSwipeStart = null;
+    let modePointerStart = null;
+    let nextShotId = 1;
+    let nextClusterId = 1;
+    const HISTORY_KEY = 'sportsFukiyaScoreHistory.v1';
+    const BOARD_STATE_KEY = 'sportsFukiyaCurrentBoard.v1';
+    let historyRecords = loadHistory();
+    let deletedHistoryBackup = null;
+    let currentDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
+    syncDistanceControl();
+    let selectedHistoryId = null;
+    let editingHistoryId = null;
+    const ns = 'http://www.w3.org/2000/svg';
+    let draggingIndex = null;
+    let draggingClusterId = null;
+    let pointerStartClient = null;
+    let pointerMoved = false;
+    let pointerTapOnShot = false;
+    let pendingTapPointer = null;
+
+    function loadHistory() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        return Array.isArray(saved) ? saved : [];
+      } catch (_) { return []; }
+    }
+
+    function persistHistory() {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(historyRecords));
+        return true;
+      } catch (_) {
+        alert('履歴を保存できませんでした。ブラウザの保存領域をご確認ください。');
+        return false;
+      }
+    }
+
+    function formatHistoryDate(date = new Date()) {
+      const two = value => String(value).padStart(2, '0');
+      return `${String(date.getFullYear()).slice(-2)}${two(date.getMonth() + 1)}${two(date.getDate())}-${two(date.getHours())}${two(date.getMinutes())}`;
+    }
+
+    function syncDistanceControl() {
+      distanceButton.textContent = currentDistance;
+      distanceOptions.forEach(option => option.setAttribute('aria-selected', String(option.dataset.distance === currentDistance)));
+    }
+
+    function closeDistanceMenu() {
+      distanceMenu.hidden = true;
+      distanceButton.setAttribute('aria-expanded', 'false');
+    }
+
+    function persistBoardState() {
+      try {
+        localStorage.setItem(BOARD_STATE_KEY, JSON.stringify({
+          version:1,
+          rounds:rounds.map(round => round.map(shot => ({...shot}))),
+          currentRound,
+          currentDistance,
+          editingHistoryId,
+          nextShotId,
+          nextClusterId
+        }));
+      } catch (_) { /* 自動復元用の保存に失敗しても入力は継続 */ }
+    }
+
+    function restoreBoardState() {
+      try {
+        const state = JSON.parse(localStorage.getItem(BOARD_STATE_KEY) || 'null');
+        if (!state || !Array.isArray(state.rounds) || state.rounds.length !== 6) return;
+        state.rounds.forEach((savedRound, index) => {
+          if (Array.isArray(savedRound)) rounds[index].splice(0, rounds[index].length, ...savedRound.map(shot => ({...shot})));
+        });
+        currentRound = Math.max(0, Math.min(5, Number(state.currentRound) || 0));
+        shots = rounds[currentRound];
+        currentDistance = ['10m', '9m', '8m', '7m', '6m'].includes(state.currentDistance) ? state.currentDistance : (historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m');
+        syncDistanceControl();
+        editingHistoryId = state.editingHistoryId || null;
+        nextShotId = Math.max(Number(state.nextShotId) || 1, ...rounds.flat().map(shot => (Number(shot.shotId) || 0) + 1));
+        nextClusterId = Math.max(Number(state.nextClusterId) || 1, ...rounds.flat().map(shot => (Number(shot.clusterId) || 0) + 1));
+      } catch (_) { /* 破損した自動保存データは読み飛ばす */ }
+    }
+
+    function summarizeRounds(savedRounds) {
+      const ends = savedRounds.map(round => round.reduce((sum, shot) => sum + scoreShot(shot), 0));
+      const total = ends.reduce((sum, value) => sum + value, 0);
+      const completedTotal = savedRounds.reduce((sum, round) => round.length === 5 ? sum + round.reduce((roundSum, shot) => roundSum + scoreShot(shot), 0) : sum, 0);
+      const completed = savedRounds.filter(round => round.length === 5).length;
+      return {ends, total, average:completed ? (completedTotal / completed).toFixed(1) : ''};
+    }
+
+    function isFullGame(savedRounds) {
+      return savedRounds.length === 6 && savedRounds.every(round => round.length === 5);
+    }
+
+    function renderHistory() {
+      historyRows.replaceChildren();
+      const fullRoundRecords = historyRecords.filter(record => isFullGame(record.rounds));
+      if (fullRoundRecords.length) {
+        const grandTotal = fullRoundRecords.reduce((sum, record) => sum + summarizeRounds(record.rounds).total, 0);
+        historyOverallAverage.textContent = String(Math.round(grandTotal / fullRoundRecords.length));
+      } else {
+        historyOverallAverage.textContent = '---';
+      }
+      const rowCount = Math.max(20, historyRecords.length);
+      for (let index = 0; index < rowCount; index += 1) {
+        const record = historyRecords[index];
+        const row = document.createElement('tr');
+        if (record) {
+          row.classList.toggle('selected', record.id === selectedHistoryId);
+          row.addEventListener('click', () => {
+            selectedHistoryId = record.id;
+            renderHistory();
+          });
+        }
+        const summary = record ? summarizeRounds(record.rounds) : null;
+        const values = [String(index + 1), ...(summary ? summary.ends.map((score, roundIndex) => record.rounds[roundIndex].length ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', record ? (record.distance || '8m') : '', record ? (record.date || '') : ''];
+        values.forEach((value, cellIndex) => {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          if (cellIndex >= 1 && cellIndex <= 6 && value !== '') {
+            const roundScore = Number(value);
+            if (roundScore === 35) cell.classList.add('round-perfect');
+            else if (roundScore >= 30) cell.classList.add('round-silver');
+            else if (roundScore < 25) cell.classList.add('round-under25');
+          }
+          if (cellIndex === 7 && value !== '' && record && isFullGame(record.rounds)) {
+            const totalScore = Number(value);
+            if (totalScore >= 180) cell.classList.add('total-perfect');
+            else if (totalScore >= 170) cell.classList.add('total-silver');
+            else if (totalScore < 150) cell.classList.add('total-under150');
+          }
+          if (cellIndex === 8) cell.classList.add('avg-cell');
+          row.append(cell);
+        });
+        historyRows.append(row);
+      }
+      historyEmpty.hidden = historyRecords.length > 0;
+      document.querySelector('#history-table').hidden = false;
+      historyUpdateButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
+      historyDeleteButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
+      historyClearAllButton.disabled = historyRecords.length === 0;
+      historyUndoClearButton.hidden = deletedHistoryBackup === null;
+    }
+
+    function showHistory() {
+      if (analysisMode) finishAnalysisMode();
+      analysisMode = false;
+      browsingMode = false;
+      draw();
+      renderHistory();
+      mainScreen.hidden = true;
+      historyScreen.hidden = false;
+      window.scrollTo(0, 0);
+    }
+
+    function showBoard() {
+      deletedHistoryBackup = null;
+      browsingMode = false;
+      historyScreen.hidden = true;
+      mainScreen.hidden = false;
+      updateScoreSource();
+      updateSaveButtonLabel();
+      persistBoardState();
+      window.scrollTo(0, 0);
+    }
+
+    function clearAllHistory() {
+      if (!historyRecords.length) return;
+      if (!confirm('履歴表の全スコアを消去します。よろしいですか？')) return;
+      const backup = JSON.parse(JSON.stringify(historyRecords));
+      const previousRecords = historyRecords;
+      historyRecords = [];
+      if (!persistHistory()) {
+        historyRecords = previousRecords;
+        return;
+      }
+      deletedHistoryBackup = backup;
+      selectedHistoryId = null;
+      renderHistory();
+    }
+
+    function undoClearHistory() {
+      if (deletedHistoryBackup === null) return;
+      const emptyRecords = historyRecords;
+      historyRecords = deletedHistoryBackup;
+      if (!persistHistory()) {
+        historyRecords = emptyRecords;
+        return;
+      }
+      deletedHistoryBackup = null;
+      selectedHistoryId = null;
+      renderHistory();
+      alert('消去したスコアを復元しました。');
+    }
+
+    function updateScoreSource() {
+      if (!editingHistoryId) {
+        scoreSource.textContent = 'New Score';
+        return;
+      }
+      const recordIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
+      if (recordIndex < 0) {
+        editingHistoryId = null;
+        scoreSource.textContent = 'New Score';
+        return;
+      }
+      const record = historyRecords[recordIndex];
+      scoreSource.textContent = `G${String(recordIndex + 1).padStart(2, '0')}：${record.date || ''}`;
+    }
+
+    function currentScoreMatchesHistory() {
+      const record = historyRecords.find(item => item.id === editingHistoryId);
+      const sameRounds = record && record.rounds.length === rounds.length && record.rounds.every((round, roundIndex) => {
+        const currentRoundShots = rounds[roundIndex];
+        return Array.isArray(round) && round.length === currentRoundShots.length && round.every((shot, shotIndex) => {
+          const current = currentRoundShots[shotIndex];
+          return current && ['x', 'y', 'shotId', 'clusterId', 'motherId'].every(key => current[key] === shot[key]);
+        });
+      });
+      return Boolean(sameRounds && record.distance === currentDistance);
+    }
+
+    function updateSaveButtonLabel() {
+      saveScoreButton.textContent = currentScoreMatchesHistory() ? '記録 ✓' : '記録';
+    }
+
+    function captureBoardSnapshot() {
+      return {
+        rounds:rounds.map(round => round.map(shot => ({...shot}))),
+        currentRound,
+        currentDistance,
+        editingHistoryId,
+        nextShotId,
+        nextClusterId
+      };
+    }
+
+    function restoreBoardSnapshot(snapshot) {
+      snapshot.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
+      currentRound = snapshot.currentRound;
+      shots = rounds[currentRound];
+      currentDistance = snapshot.currentDistance;
+      editingHistoryId = snapshot.editingHistoryId;
+      nextShotId = snapshot.nextShotId;
+      nextClusterId = snapshot.nextClusterId;
+      syncDistanceControl();
+      updateScoreSource();
+      updateSaveButtonLabel();
+    }
+
+    function applyHistoryGame(record) {
+      record.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
+      currentRound = 0;
+      shots = rounds[currentRound];
+      currentDistance = record.distance || '10m';
+      nextShotId = Math.max(0, ...rounds.flat().map(shot => Number(shot.shotId) || 0)) + 1;
+      nextClusterId = Math.max(0, ...rounds.flat().map(shot => Number(shot.clusterId) || 0)) + 1;
+      editingHistoryId = record.id;
+      syncDistanceControl();
+      updateScoreSource();
+      updateSaveButtonLabel();
+    }
+
+    function finishAnalysisMode() {
+      if (analysisViewIndex === analysisOriginIndex && analysisOriginState) {
+        restoreBoardSnapshot(analysisOriginState);
+      } else {
+        currentRound = 0;
+        shots = rounds[currentRound];
+      }
+      analysisOriginState = null;
+      analysisOriginIndex = null;
+      analysisViewIndex = null;
+      analysisMode = false;
+    }
+
+    function changeAnalysisGame(direction) {
+      if (!analysisMode || analysisViewIndex === null) return;
+      const targetIndex = analysisViewIndex + direction;
+      if (targetIndex === analysisOriginIndex) {
+        restoreBoardSnapshot(analysisOriginState);
+        analysisViewIndex = targetIndex;
+        draw();
+        return;
+      }
+      const record = historyRecords[targetIndex];
+      if (!record) { playSound('tap'); return; }
+      applyHistoryGame(record);
+      analysisViewIndex = targetIndex;
+      draw();
+    }
+
+    function changeViewedRound(direction) {
+      if (!browsingMode) return;
+      const targetRound = currentRound + direction;
+      if (targetRound < 0 || targetRound >= rounds.length) {
+        const currentGameIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
+        if (currentGameIndex < 0) { playSound('tap'); return; }
+        const targetGame = historyRecords[currentGameIndex + direction];
+        if (!targetGame) { playSound('tap'); return; }
+        const targetGameRound = direction > 0 ? 0 : rounds.length - 1;
+        if (!targetGame.rounds?.[targetGameRound]?.length) { playSound('tap'); return; }
+        applyHistoryGame(targetGame);
+        currentRound = targetGameRound;
+        shots = rounds[currentRound];
+        draw();
+        return;
+      }
+      if (!rounds[targetRound].length) { playSound('tap'); return; }
+      currentRound = targetRound;
+      shots = rounds[currentRound];
+      draw();
+    }
+
+    function enterAnalysisMode() {
+      if (shots.length !== 5 || rounds.filter(round => round.length > 0).length < 2) return;
+      analysisOriginState = captureBoardSnapshot();
+      const recordIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
+      analysisOriginIndex = recordIndex >= 0 ? recordIndex : historyRecords.length;
+      analysisViewIndex = analysisOriginIndex;
+      analysisMode = true;
+      browsingMode = false;
+      closeDistanceMenu();
+      draw();
+    }
+
+    function saveCurrentScore() {
+      if (!rounds.some(round => round.length)) {
+        alert('着矢点が記録されていません。');
+        return false;
+      }
+      const savedRounds = rounds.map(round => round.map(shot => ({...shot})));
+      if (editingHistoryId) {
+        const index = historyRecords.findIndex(record => record.id === editingHistoryId);
+        if (index >= 0) {
+          const existing = historyRecords[index];
+          const date = isFullGame(existing.rounds) && isFullGame(savedRounds) ? (existing.date || formatHistoryDate()) : formatHistoryDate();
+          historyRecords[index] = {...existing, rounds:savedRounds, distance:currentDistance, date};
+        } else {
+          const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate()};
+          historyRecords.push(record);
+          editingHistoryId = record.id;
+        }
+      } else {
+        const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate()};
+        historyRecords.push(record);
+        editingHistoryId = record.id;
+      }
+      if (persistHistory()) {
+        updateScoreSource();
+        updateSaveButtonLabel();
+        persistBoardState();
+        return true;
+      }
+      return false;
+    }
+
+    function loadSelectedHistory() {
+      const record = historyRecords.find(item => item.id === selectedHistoryId);
+      if (!record) return;
+      if (analysisMode) finishAnalysisMode();
+      analysisMode = false;
+      browsingMode = false;
+      analysisButton.setAttribute('aria-pressed', 'false');
+      browseButton.setAttribute('aria-pressed', 'false');
+      applyHistoryGame(record);
+      showBoard();
+      draw();
+    }
+
+    function startNextGame() {
+      if (!isFullGame(rounds)) return;
+      if (analysisMode) finishAnalysisMode();
+      analysisMode = false;
+      browsingMode = false;
+      const needsRecordingSound = !currentScoreMatchesHistory();
+      if (!saveCurrentScore()) return;
+      if (needsRecordingSound) playSound('tap');
+      const currentIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
+      const nextRecord = currentIndex >= 0 ? historyRecords[currentIndex + 1] : null;
+      if (nextRecord) {
+        selectedHistoryId = nextRecord.id;
+        loadSelectedHistory();
+        return;
+      }
+      rounds.forEach(round => round.length = 0);
+      currentRound = 0;
+      shots = rounds[currentRound];
+      nextShotId = 1;
+      nextClusterId = 1;
+      editingHistoryId = null;
+      currentDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
+      syncDistanceControl();
+      updateScoreSource();
+      draw();
+    }
+
+    function targetPoint(event) {
+      const point = svg.createSVGPoint(); point.x = event.clientX; point.y = event.clientY;
+      return point.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function clampShot(point) {
+      return { x: Math.max(4, Math.min(256, point.x)), y: Math.max(4, Math.min(256, point.y)) };
+    }
+
+    function scoreShot(shot) {
+      const distance = Math.hypot(shot.x - 130, shot.y - 130);
+      const traceRadius = 8.7;
+      if (distance <= 30 + traceRadius) return 7;
+      if (distance <= 60 + traceRadius) return 5;
+      if (distance <= 90 + traceRadius) return 3;
+      if (distance <= 120 + traceRadius) return 1;
+      return 0;
+    }
+
+    function firstIncompleteRound() {
+      const index = rounds.findIndex(round => round.length < 5);
+      return index < 0 ? rounds.length : index;
+    }
+
+    function canAddShot() {
+      return shots.length < 5 && currentRound === firstIncompleteRound();
+    }
+
+    let soundContext = null;
+    function playSound(kind) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!soundContext) soundContext = new AudioContextClass();
+        if (soundContext.state === 'suspended') soundContext.resume();
+        const now = soundContext.currentTime;
+        const oscillator = soundContext.createOscillator();
+        const gain = soundContext.createGain();
+        oscillator.type = 'sine';
+        if (kind === 'w') {
+          oscillator.frequency.setValueAtTime(880, now);
+          oscillator.frequency.exponentialRampToValueAtTime(1320, now + 0.28);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          oscillator.start(now);
+          oscillator.stop(now + 0.5);
+        } else {
+          oscillator.frequency.setValueAtTime(1050, now);
+          oscillator.frequency.exponentialRampToValueAtTime(820, now + 0.055);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          oscillator.start(now);
+          oscillator.stop(now + 0.08);
+        }
+        oscillator.connect(gain);
+        gain.connect(soundContext.destination);
+      } catch (_) { /* 音声非対応時も記録操作は続行 */ }
+    }
+
+    function addStandaloneShot(point) {
+      if (!canAddShot()) return;
+      const shotId = nextShotId++;
+      shots.push({...clampShot(point), shotId, clusterId: nextClusterId++, motherId:shotId});
+      playSound('tap');
+      draw();
+    }
+
+    function addWArrow(index) {
+      if (!canAddShot() || !shots[index]) return;
+      const mother = shots[index];
+      shots.push({x:mother.x, y:mother.y, shotId:nextShotId++, clusterId:mother.clusterId, motherId:mother.motherId});
+      playSound('w');
+      draw();
+    }
+
+    function moveShotCluster(clusterId, point) {
+      const position = clampShot(point);
+      shots.forEach(shot => {
+        if (shot.clusterId === clusterId) { shot.x = position.x; shot.y = position.y; }
+      });
+    }
+
+    function clusterSize(clusterId) {
+      return shots.reduce((count, shot) => count + (shot.clusterId === clusterId ? 1 : 0), 0);
+    }
+
+    function markerOverlapRatio(distance, radius = 8.7) {
+      if (distance >= radius * 2) return 0;
+      const offset = distance / (radius * 2);
+      return (2 * Math.acos(offset) - 2 * offset * Math.sqrt(1 - offset * offset)) / Math.PI;
+    }
+
+    function splitNewestWArrow(clusterId) {
+      const indices = [];
+      shots.forEach((shot, index) => { if (shot.clusterId === clusterId) indices.push(index); });
+      if (indices.length < 2) return {index:indices[0], clusterId};
+      const index = indices[indices.length - 1];
+      const newClusterId = nextClusterId++;
+      shots[index].clusterId = newClusterId;
+      shots[index].motherId = shots[index].shotId;
+      return {index, clusterId:newClusterId};
+    }
+
+    function mergeShotCluster(sourceClusterId, point) {
+      const clusters = getClusters();
+      const source = clusters.find(cluster => cluster.id === sourceClusterId);
+      if (!source) return false;
+      let target = null;
+      let nearestOverlap = 0.8;
+      clusters.forEach(cluster => {
+        if (cluster.id === sourceClusterId) return;
+        const distance = Math.hypot(cluster.x - point.x, cluster.y - point.y);
+        const overlap = markerOverlapRatio(distance);
+        if (overlap >= nearestOverlap) { target = cluster; nearestOverlap = overlap; }
+      });
+      if (!target) return false;
+      shots.forEach(shot => {
+        if (shot.clusterId === sourceClusterId) {
+          shot.x = target.x;
+          shot.y = target.y;
+          shot.clusterId = target.id;
+          shot.motherId = target.motherId;
+        }
+      });
+      return true;
+    }
+
+    function getClusters(sourceShots = shots) {
+      const clusters = new Map();
+      sourceShots.forEach((shot, index) => {
+        const roundIndex = Number.isInteger(shot.analysisRoundIndex) ? shot.analysisRoundIndex : currentRound;
+        const displayNumber = Number.isInteger(shot.analysisNumber) ? shot.analysisNumber : index + 1;
+        let cluster = clusters.get(shot.clusterId);
+        if (!cluster) {
+          cluster = {id:shot.clusterId, x:shot.x, y:shot.y, motherId:shot.motherId, count:0, lastIndex:index, roundIndex, displayNumber};
+          clusters.set(shot.clusterId, cluster);
+        }
+        cluster.count += 1;
+        cluster.lastIndex = index;
+        cluster.roundIndex = roundIndex;
+        cluster.displayNumber = displayNumber;
+      });
+      return Array.from(clusters.values());
+    }
+
+    function drawRoundAnalysisLegend() {
+      roundAnalysisLegend.hidden = !analysisMode;
+      if (roundAnalysisLegend.childElementCount) return;
+      ROUND_COLORS.forEach((color, index) => {
+        const key = document.createElement('span');
+        key.className = 'round-color-key';
+        key.style.color = color;
+        const dot = document.createElement('span');
+        dot.className = 'round-color-dot';
+        key.append(dot, document.createTextNode(`${index + 1}R`));
+        roundAnalysisLegend.append(key);
+      });
+    }
+
+    function drawScoreTable() {
+      let accumulated = 0;
+      const firstIncomplete = firstIncompleteRound();
+      scoreRows.replaceChildren();
+      rounds.forEach((round, index) => {
+        const scores = round.map((shot, shotIndex) => {
+          const mother = round.find(item => item.shotId === shot.motherId) || shot;
+          const isW = round.some(item => item.clusterId === shot.clusterId && item.shotId !== shot.shotId);
+          return {value:scoreShot(mother), isW};
+        });
+        const end = scores.reduce((sum, score) => sum + score.value, 0);
+        accumulated += end;
+        const row = document.createElement('tr');
+        const selectable = round.length > 0 || index === firstIncomplete;
+        row.classList.toggle('selected', index === currentRound);
+        row.classList.toggle('locked', !selectable);
+        row.setAttribute('aria-selected', String(index === currentRound));
+        row.setAttribute('aria-disabled', String(!selectable));
+        row.tabIndex = selectable ? 0 : -1;
+        if (selectable) {
+          row.addEventListener('click', () => {
+            if (analysisMode) return;
+            currentRound = index;
+            shots = rounds[currentRound];
+            draw();
+          });
+          row.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              if (analysisMode) return;
+              currentRound = index;
+              shots = rounds[currentRound];
+              draw();
+            }
+          });
+        }
+        const roundCell = document.createElement('td'); roundCell.textContent = String(index + 1);
+        const shotsCell = document.createElement('td');
+        scores.forEach((score, shotIndex) => {
+          if (shotIndex) shotsCell.append(document.createTextNode(' '));
+          const value = document.createElement('span');
+          value.textContent = String(score.value);
+          if (score.isW) value.classList.add('w-score');
+          shotsCell.append(value);
+        });
+        const endCell = document.createElement('td'); endCell.textContent = round.length ? String(end) : '';
+        if (round.length) {
+          if (end === 35) endCell.classList.add('score-end-perfect');
+          else if (end >= 30) endCell.classList.add('score-end-silver');
+          else if (end < 25) endCell.classList.add('score-end-under25');
+        }
+        const accCell = document.createElement('td'); accCell.textContent = round.length ? String(accumulated) : '';
+        row.append(roundCell, shotsCell, endCell, accCell);
+        scoreRows.append(row);
+      });
+
+      const completed = rounds.filter(round => round.length === 5);
+      if (completed.length) {
+        const total = completed.reduce((sum, round) => sum + round.reduce((roundSum, shot) => roundSum + scoreShot(shot), 0), 0);
+        averageValue.textContent = (total / completed.length).toFixed(1);
+        average.hidden = false;
+      } else {
+        average.hidden = true;
+        averageValue.textContent = '';
+      }
+    }
+
+    function draw(updateScore = true) {
+      const labelFontSize = 20 * 260 / svg.getBoundingClientRect().width;
+      roundLabel.setAttribute('font-size', String(analysisMode ? labelFontSize : 15));
+      viewModeLabel.setAttribute('font-size', String(labelFontSize));
+      roundLabel.textContent = analysisMode ? '分析Mode' : `Rnd.${currentRound + 1}`;
+      viewModeLabel.textContent = browsingMode ? '閲覧Mode' : '';
+      const visibleShots = analysisMode
+        ? rounds.flatMap((round, roundIndex) => round.map((shot, shotIndex) => ({...shot, analysisRoundIndex:roundIndex, analysisNumber:roundIndex * 5 + shotIndex + 1})))
+        : shots;
+      const clusters = getClusters(visibleShots);
+      while (shotsGroup.children.length > clusters.length) shotsGroup.lastElementChild.remove();
+      clusters.forEach((cluster, index) => {
+        let g = shotsGroup.children[index];
+        if (!g) {
+          g = document.createElementNS(ns, 'g');
+          g.setAttribute('class', 'shot-mark');
+          g.append(document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'text'));
+          shotsGroup.append(g);
+        }
+        const hitArea = g.children[0];
+        hitArea.setAttribute('cx', cluster.x); hitArea.setAttribute('cy', cluster.y); hitArea.setAttribute('r', '18');
+        hitArea.setAttribute('fill', 'transparent'); hitArea.setAttribute('pointer-events', 'all');
+        const circle = g.children[1];
+        circle.setAttribute('cx', cluster.x); circle.setAttribute('cy', cluster.y); circle.setAttribute('r', '8');
+        const markerFill = cluster.count === 1 ? '#25e2ef' : cluster.count === 2 ? '#ffeb3b' : '#00ff00';
+        const markerText = cluster.count === 1 ? '#111' : '#c62828';
+        circle.setAttribute('fill', markerFill); circle.setAttribute('stroke', analysisMode ? ROUND_COLORS[cluster.roundIndex] : '#111'); circle.setAttribute('stroke-width', analysisMode ? '2.4' : '1.4'); circle.setAttribute('filter', 'url(#shot-shadow)');
+        const text = g.children[2];
+        text.setAttribute('x', cluster.x); text.setAttribute('y', cluster.y + 3);
+        text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '8'); text.setAttribute('font-weight', '900'); text.setAttribute('fill', markerText);
+        text.textContent = String(cluster.displayNumber);
+      });
+      undoButton.disabled = analysisMode || browsingMode || shots.length === 0;
+      const nextRound = currentRound + 1;
+      const firstIncomplete = firstIncompleteRound();
+      const isLastRound = currentRound === rounds.length - 1;
+      nextButton.textContent = isLastRound ? '次のGameへ' : '次のRoundへ';
+      nextButton.disabled = analysisMode || browsingMode || (isLastRound
+        ? !isFullGame(rounds)
+        : (shots.length !== 5 || nextRound >= rounds.length || (rounds[nextRound].length === 0 && nextRound !== firstIncomplete)));
+      const recordedRounds = rounds.filter(round => round.length > 0).length;
+      analysisButton.textContent = analysisMode ? '解除' : '分析';
+      analysisButton.disabled = !analysisMode && !(shots.length === 5 && recordedRounds >= 2);
+      analysisButton.setAttribute('aria-pressed', String(analysisMode));
+      browseButton.textContent = browsingMode ? '解除' : '閲覧';
+      browseButton.setAttribute('aria-pressed', String(browsingMode));
+      browseButton.disabled = !browsingMode && rounds.every(round => round.length === 0);
+      clearRoundButton.disabled = analysisMode || browsingMode;
+      clearAllButton.disabled = analysisMode || browsingMode;
+      saveScoreButton.disabled = analysisMode || browsingMode;
+      distanceButton.disabled = analysisMode || browsingMode;
+      drawRoundAnalysisLegend();
+      if (updateScore) {
+        drawScoreTable();
+        if (!analysisMode && !browsingMode) persistBoardState();
+      }
+      updateSaveButtonLabel();
+    }
+
+    svg.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch') return;
+      if (!event.isPrimary) return;
+      if (analysisMode || browsingMode) {
+        modePointerStart = {id:event.pointerId, x:event.clientX, y:event.clientY};
+        svg.setPointerCapture(event.pointerId);
+        return;
+      }
+      const point = targetPoint(event);
+      let nearest = -1;
+      let nearestDistance = 18;
+      shots.forEach((shot, index) => {
+        const distance = Math.hypot(shot.x - point.x, shot.y - point.y);
+        if (distance < nearestDistance) { nearest = index; nearestDistance = distance; }
+      });
+      if (nearest >= 0) {
+        draggingIndex = nearest;
+        draggingClusterId = shots[nearest].clusterId;
+        pointerTapOnShot = nearestDistance <= 8.8;
+        pointerStartClient = {x:event.clientX, y:event.clientY};
+        pointerMoved = false;
+        pendingTapPointer = null;
+        svg.setPointerCapture(event.pointerId);
+      } else {
+        pointerTapOnShot = false;
+        pendingTapPointer = event.pointerId;
+      }
+    });
+
+    svg.addEventListener('pointermove', event => {
+      if (draggingIndex === null) return;
+      if (pointerStartClient && Math.hypot(event.clientX - pointerStartClient.x, event.clientY - pointerStartClient.y) > 8) pointerMoved = true;
+      if (!pointerMoved) return;
+      if (clusterSize(draggingClusterId) > 1) {
+        const split = splitNewestWArrow(draggingClusterId);
+        draggingIndex = split.index;
+        draggingClusterId = split.clusterId;
+      }
+      moveShotCluster(draggingClusterId, targetPoint(event));
+      draw();
+    });
+
+    function finishPointer(event, cancelled = false) {
+      if (draggingIndex !== null) {
+        const selectedIndex = draggingIndex;
+        const didMove = pointerMoved;
+        const movedClusterId = draggingClusterId;
+        const tappedShot = pointerTapOnShot;
+        draggingIndex = null;
+        draggingClusterId = null;
+        pointerStartClient = null;
+        pointerMoved = false;
+        pointerTapOnShot = false;
+        if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+        if (!cancelled) {
+          if (didMove) {
+            if (mergeShotCluster(movedClusterId, targetPoint(event))) playSound('w');
+            draw();
+          }
+          else if (tappedShot) addWArrow(selectedIndex);
+          else addStandaloneShot(targetPoint(event));
+        }
+      } else if (!cancelled && pendingTapPointer === event.pointerId) {
+        addStandaloneShot(targetPoint(event));
+      }
+      if (pendingTapPointer === event.pointerId) pendingTapPointer = null;
+    }
+    svg.addEventListener('pointerup', event => {
+      if (modePointerStart && modePointerStart.id === event.pointerId) {
+        const dx = event.clientX - modePointerStart.x;
+        const dy = event.clientY - modePointerStart.y;
+        modePointerStart = null;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          if (analysisMode) changeAnalysisGame(dx < 0 ? 1 : -1);
+          else if (browsingMode) changeViewedRound(dx < 0 ? 1 : -1);
+        }
+        if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+        return;
+      }
+      finishPointer(event);
+    });
+    svg.addEventListener('pointercancel', event => {
+      if (modePointerStart && modePointerStart.id === event.pointerId) modePointerStart = null;
+      else finishPointer(event, true);
+    });
+
+    let touchDragIndex = null;
+    let touchStartPoint = null;
+    let touchStartClient = null;
+    let touchMoved = false;
+    let touchTapOnShot = false;
+    let multiTouch = false;
+
+    svg.addEventListener('touchstart', event => {
+      if (analysisMode || browsingMode) {
+        const touch = event.touches.length === 1 ? event.touches[0] : null;
+        modeSwipeStart = touch ? {x:touch.clientX, y:touch.clientY} : null;
+        touchStartPoint = null;
+        touchStartClient = null;
+        touchDragIndex = null;
+        touchTapOnShot = false;
+        touchMoved = false;
+        return;
+      }
+      if (event.touches.length !== 1) {
+        multiTouch = true;
+        touchStartPoint = null;
+        touchDragIndex = null;
+        touchTapOnShot = false;
+        return;
+      }
+      multiTouch = false;
+      touchMoved = false;
+      const touch = event.touches[0];
+      const point = targetPoint(touch);
+      let nearest = -1;
+      let nearestDistance = 18;
+      shots.forEach((shot, index) => {
+        const distance = Math.hypot(shot.x - point.x, shot.y - point.y);
+        if (distance < nearestDistance) { nearest = index; nearestDistance = distance; }
+      });
+      touchDragIndex = nearest;
+      touchTapOnShot = nearest >= 0 && nearestDistance <= 8.8;
+      touchStartPoint = point;
+      touchStartClient = { x: touch.clientX, y: touch.clientY };
+      if (nearest >= 0) event.preventDefault();
+    }, {passive:false});
+
+    document.addEventListener('touchmove', event => {
+      if (event.touches.length === 1 && Number.isInteger(touchDragIndex) && touchDragIndex >= 0) {
+        event.preventDefault();
+      }
+    }, {passive:false, capture:true});
+
+    svg.addEventListener('touchmove', event => {
+      if (analysisMode || browsingMode) {
+        if (event.touches.length !== 1) { modeSwipeStart = null; return; }
+        const touch = event.touches[0];
+        if (modeSwipeStart) {
+          const dx = touch.clientX - modeSwipeStart.x;
+          const dy = touch.clientY - modeSwipeStart.y;
+          if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) event.preventDefault();
+        }
+        return;
+      }
+      if (event.touches.length !== 1) {
+        multiTouch = true;
+        touchStartPoint = null;
+        touchDragIndex = null;
+        return;
+      }
+      const touch = event.touches[0];
+      if (touchStartClient && Math.hypot(touch.clientX - touchStartClient.x, touch.clientY - touchStartClient.y) > 8) touchMoved = true;
+      if (!Number.isInteger(touchDragIndex) || touchDragIndex < 0) return;
+      if (!touchMoved) return;
+      event.preventDefault();
+      const clusterId = shots[touchDragIndex].clusterId;
+      if (clusterSize(clusterId) > 1) touchDragIndex = splitNewestWArrow(clusterId).index;
+      moveShotCluster(shots[touchDragIndex].clusterId, targetPoint(touch));
+      draw(false);
+    }, {passive:false});
+
+    svg.addEventListener('touchend', event => {
+      if (analysisMode || browsingMode) {
+        const start = modeSwipeStart;
+        const touch = event.changedTouches[0];
+        modeSwipeStart = null;
+        if (start && touch) {
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            if (analysisMode) changeAnalysisGame(dx < 0 ? 1 : -1);
+            else if (browsingMode) changeViewedRound(dx < 0 ? 1 : -1);
+          }
+        }
+        touchStartPoint = null; touchStartClient = null; touchDragIndex = null; touchTapOnShot = false;
+        return;
+      }
+      const wasDragging = Number.isInteger(touchDragIndex) && touchDragIndex >= 0;
+      if (!multiTouch && touchStartPoint && touchDragIndex === -1 && !touchMoved && canAddShot()) {
+        const touch = event.changedTouches[0];
+        addStandaloneShot(targetPoint(touch));
+      } else if (!multiTouch && wasDragging) {
+        if (touchMoved) {
+          const movedClusterId = shots[touchDragIndex].clusterId;
+          const touch = event.changedTouches[0];
+          if (mergeShotCluster(movedClusterId, targetPoint(touch))) playSound('w');
+          draw();
+        } else if (touchTapOnShot) addWArrow(touchDragIndex);
+        else if (canAddShot()) addStandaloneShot(targetPoint(event.changedTouches[0]));
+      }
+      touchStartPoint = null;
+      touchStartClient = null;
+      touchDragIndex = null;
+      touchTapOnShot = false;
+    }, {passive:true});
+
+    svg.addEventListener('touchcancel', () => {
+      modeSwipeStart = null;
+      touchStartPoint = null;
+      touchStartClient = null;
+      touchDragIndex = null;
+      touchTapOnShot = false;
+      multiTouch = true;
+    }, {passive:true});
+    analysisButton.addEventListener('click', () => {
+      if (analysisMode) finishAnalysisMode();
+      else {
+        if (shots.length !== 5 || rounds.filter(round => round.length > 0).length < 2) return;
+        browsingMode = false;
+        enterAnalysisMode();
+      }
+      draw();
+    });
+    browseButton.addEventListener('click', () => {
+      if (browsingMode) browsingMode = false;
+      else {
+        if (analysisMode) finishAnalysisMode();
+        browsingMode = true;
+        closeDistanceMenu();
+      }
+      draw();
+    });
+    undoButton.addEventListener('click', () => {
+      if (analysisMode || browsingMode) return;
+      const removed = shots.pop();
+      if (removed && removed.shotId === removed.motherId) {
+        const remaining = shots.filter(shot => shot.clusterId === removed.clusterId);
+        if (remaining.length) {
+          const newMotherId = remaining[0].shotId;
+          remaining.forEach(shot => { shot.motherId = newMotherId; });
+        }
+      }
+      draw();
+    });
+    nextButton.addEventListener('click', () => {
+      if (analysisMode || browsingMode) return;
+      if (currentRound === rounds.length - 1) {
+        startNextGame();
+        return;
+      }
+      const nextRound = currentRound + 1;
+      const firstIncomplete = firstIncompleteRound();
+      if (shots.length !== 5 || nextRound >= rounds.length || (rounds[nextRound].length === 0 && nextRound !== firstIncomplete)) return;
+      currentRound += 1;
+      shots = rounds[currentRound];
+      draw();
+    });
+    clearRoundButton.addEventListener('click', () => {
+      if (analysisMode || browsingMode) return;
+      rounds.splice(currentRound, 1);
+      rounds.push([]);
+      shots = rounds[currentRound];
+      draw();
+    });
+    clearAllButton.addEventListener('click', () => {
+      if (analysisMode || browsingMode) return;
+      rounds.forEach(round => round.length = 0);
+      currentRound = 0;
+      shots = rounds[currentRound];
+      editingHistoryId = null;
+      currentDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
+      syncDistanceControl();
+      saveScoreButton.textContent = '記録';
+      updateScoreSource();
+      draw();
+    });
+    saveScoreButton.addEventListener('click', () => {
+      playSound('tap');
+      saveCurrentScore();
+    });
+    distanceButton.addEventListener('click', () => {
+      distanceMenu.hidden = !distanceMenu.hidden;
+      distanceButton.setAttribute('aria-expanded', String(!distanceMenu.hidden));
+    });
+    distanceOptions.forEach(option => option.addEventListener('click', () => {
+      currentDistance = option.dataset.distance;
+      syncDistanceControl();
+      closeDistanceMenu();
+      updateSaveButtonLabel();
+      persistBoardState();
+    }));
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.distance-picker')) closeDistanceMenu();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeDistanceMenu();
+    });
+    window.addEventListener('pagehide', persistBoardState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') persistBoardState();
+    });
+    openHistoryButton.addEventListener('click', showHistory);
+    historyBackButton.addEventListener('click', showBoard);
+    historyUpdateButton.addEventListener('click', loadSelectedHistory);
+    historyClearAllButton.addEventListener('click', clearAllHistory);
+    historyUndoClearButton.addEventListener('click', undoClearHistory);
+    historyDeleteButton.addEventListener('click', () => {
+      const index = historyRecords.findIndex(record => record.id === selectedHistoryId);
+      if (index < 0) return;
+      if (!confirm('選択した履歴を削除しますか？')) return;
+      historyRecords.splice(index, 1);
+      selectedHistoryId = null;
+      persistHistory();
+      renderHistory();
+    });
+    restoreBoardState();
+    updateScoreSource();
+    draw();
+  </script>
+</body>
+</html>
