@@ -5,7 +5,7 @@
    /fukiya-timer-pwa/service-worker.js
    ========================================================= */
 
-const CACHE_NAME = 'fukiya-timer-pwa-20261210-1';
+const CACHE_NAME = 'fukiya-timer-pwa-20261210-2';
 
 /* --- install 時に一気にキャッシュする対象 ---
    ※ すべて「/fukiya-timer-pwa/」からの絶対パス */
@@ -23,6 +23,7 @@ const PRECACHE_URLS = [
   '/fukiya-timer-pwa/extra/index.html',
   '/fukiya-timer-pwa/gemini/',
   '/fukiya-timer-pwa/gemini/index.html',
+  '/fukiya-timer-pwa/gemini/score_board.html',
 
   // official images
   '/fukiya-timer-pwa/official/key_lock.png',
