@@ -1266,5 +1266,22 @@
     updateScoreSource();
     draw();
   </script>
+  <script>
+    (function(){
+      const backLink = document.querySelector('.back-link');
+      if (!backLink) return;
+      backLink.addEventListener('click', function(event){
+        let cameFromCircleTimer = false;
+        try {
+          cameFromCircleTimer = Boolean(sessionStorage.getItem('scoreBoardReturnToCircleTimer'));
+          sessionStorage.removeItem('scoreBoardReturnToCircleTimer');
+        } catch (_) {}
+        if (cameFromCircleTimer && history.length > 1) {
+          event.preventDefault();
+          history.back();
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
