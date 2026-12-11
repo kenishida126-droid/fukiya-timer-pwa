@@ -205,10 +205,10 @@
       </div>
       <div class="clear-actions">
         <button id="clear-round" type="button">Rnd. Clear</button>
-        <button id="clear-all" type="button">All Clear</button>
+        <button id="clear-all" type="button">Game Clear</button>
       </div>
       <div class="history-actions">
-        <button id="save-score" type="button">記録</button>
+        <button id="save-score" type="button">記　録</button>
         <button id="open-history" type="button">履歴表</button>
       </div>
     </section>
@@ -501,7 +501,7 @@
     }
 
     function updateSaveButtonLabel() {
-      saveScoreButton.textContent = currentScoreMatchesHistory() ? '記録 ✓' : '記録';
+      saveScoreButton.textContent = currentScoreMatchesHistory() ? '記　録　✓' : '記　録';
     }
 
     function captureBoardSnapshot() {
@@ -655,7 +655,7 @@
       browsingMode = false;
       const needsRecordingSound = !currentScoreMatchesHistory();
       if (!saveCurrentScore()) return;
-      if (needsRecordingSound) playSound('tap');
+      if (needsRecordingSound) playSound('save');
       const currentIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
       const nextRecord = currentIndex >= 0 ? historyRecords[currentIndex + 1] : null;
       if (nextRecord) {
@@ -711,6 +711,24 @@
         if (!soundContext) soundContext = new AudioContextClass();
         if (soundContext.state === 'suspended') soundContext.resume();
         const now = soundContext.currentTime;
+        if (kind === 'save') {
+          [[988, 0, 0.14], [740, 0.19, 0.20]].forEach(([frequency, offset, duration]) => {
+            const chime = soundContext.createOscillator();
+            const chimeGain = soundContext.createGain();
+            const start = now + offset;
+            chime.type = 'sine';
+            chime.frequency.setValueAtTime(frequency, start);
+            chimeGain.gain.setValueAtTime(0.001, start);
+            chimeGain.gain.linearRampToValueAtTime(0.18, start + 0.015);
+            chimeGain.gain.setValueAtTime(0.122, start + duration * 0.62);
+            chimeGain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+            chime.connect(chimeGain);
+            chimeGain.connect(soundContext.destination);
+            chime.start(start);
+            chime.stop(start + duration);
+          });
+          return;
+        }
         const oscillator = soundContext.createOscillator();
         const gain = soundContext.createGain();
         oscillator.type = 'sine';
@@ -1212,6 +1230,7 @@
     });
     clearRoundButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
+      if (!confirm(`Rnd.${currentRound + 1}を削除し、以降のRoundを繰り上げます。よろしいですか？`)) return;
       rounds.splice(currentRound, 1);
       rounds.push([]);
       shots = rounds[currentRound];
@@ -1219,19 +1238,20 @@
     });
     clearAllButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
+      if (!confirm('Score Board上の全Roundを消去します。履歴表に保存済みのデータは残ります。よろしいですか？')) return;
       rounds.forEach(round => round.length = 0);
       currentRound = 0;
       shots = rounds[currentRound];
       editingHistoryId = null;
       currentDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
       syncDistanceControl();
-      saveScoreButton.textContent = '記録';
+      saveScoreButton.textContent = '記　録';
       updateScoreSource();
       draw();
     });
     saveScoreButton.addEventListener('click', () => {
-      playSound('tap');
-      saveCurrentScore();
+      const needsRecordingSound = !currentScoreMatchesHistory();
+      if (saveCurrentScore() && needsRecordingSound) playSound('save');
     });
     distanceButton.addEventListener('click', () => {
       distanceMenu.hidden = !distanceMenu.hidden;
