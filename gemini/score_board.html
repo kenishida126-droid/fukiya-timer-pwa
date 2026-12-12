@@ -26,13 +26,15 @@
     .analysis-button, .browse-button { position:absolute; z-index:5; bottom:10px; width:68px; height:30px; padding:2px 4px; border:1px solid #c62828; border-radius:999px; background:#00ff00; color:#c62828; font-size:20px; line-height:1; }
     .analysis-button { left:10px; }
     .browse-button { right:10px; background:#579bd2; color:#fff; }
+    .cancel-shot-edit-button { position:absolute; z-index:5; top:10px; right:10px; width:68px; height:30px; padding:2px 4px; border:1px solid #111; border-radius:999px; background:#111; color:#fff; font-size:20px; line-height:1; }
+    .cancel-shot-edit-button[hidden] { display:none; }
     .round-analysis-legend { display:flex; justify-content:center; flex-wrap:wrap; gap:6px 10px; margin:7px auto 0; font-size:clamp(12px, 3.6vw, 16px); font-weight:700; }
     .round-analysis-legend[hidden] { display:none; }
     .round-color-key { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
     .round-color-dot { width:1.3em; height:1.3em; border:3px solid currentColor; border-radius:50%; flex:none; }
     .score-meta-row { position:absolute; z-index:10; top:calc(-1em - 4px); left:10px; right:10px; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
     .score-source { margin:0; color:#c62828; font-size:20px; font-weight:700; line-height:1; text-align:left; white-space:nowrap; }
-    .distance-picker { position:relative; flex:none; transform:translateY(-8px); }
+    .distance-picker { position:relative; flex:none; transform:translateY(-15px); }
     .distance-button { position:relative; width:68px; height:30px; padding:2px 14px 2px 8px; border:1.5px solid #c62828; border-radius:999px; background:#ffeb3b; color:#c62828; font-size:20px; line-height:1; text-align:center; }
     .distance-button::after { content:"▾"; position:absolute; right:7px; top:50%; transform:translateY(-52%); font-size:10px; }
     .distance-menu { position:absolute; z-index:20; top:calc(100% + 5px); right:0; width:96px; padding:4px; border:1px solid #9da9a5; border-radius:8px; background:#fff; box-shadow:0 4px 12px #0003; }
@@ -167,6 +169,7 @@
           </g>
           <g id="shots"></g>
         </svg>
+        <button id="cancel-shot-edit" class="cancel-shot-edit-button" type="button" hidden>取消</button>
         <button id="analysis-button" class="analysis-button" type="button" aria-pressed="false" disabled>分析</button>
         <button id="browse-button" class="browse-button" type="button" aria-pressed="false">閲覧</button>
         <div class="score-meta-row">
@@ -266,6 +269,7 @@
     const ROUND_COLORS = ['#0057ff', '#9c27b0', '#ff6d00', '#ff1493', '#8d6e63', '#26a69a'];
     const roundLabel = document.querySelector('#round-label');
     const viewModeLabel = document.querySelector('#view-mode-label');
+    const cancelShotEditButton = document.querySelector('#cancel-shot-edit');
     const scoreRows = document.querySelector('#score-rows');
     const average = document.querySelector('#average');
     const averageValue = document.querySelector('#average-value');
@@ -274,6 +278,8 @@
     let shots = rounds[currentRound];
     let analysisMode = false;
     let browsingMode = false;
+    let shotEditUndoSnapshot = null;
+    let completedRounds = new Set();
     let analysisOriginState = null;
     let analysisOriginIndex = null;
     let analysisViewIndex = null;
@@ -335,6 +341,7 @@
           version:1,
           rounds:rounds.map(round => round.map(shot => ({...shot}))),
           currentRound,
+          completedRounds:Array.from(completedRounds),
           currentDistance,
           editingHistoryId,
           nextShotId,
@@ -352,6 +359,9 @@
         });
         currentRound = Math.max(0, Math.min(5, Number(state.currentRound) || 0));
         shots = rounds[currentRound];
+        completedRounds = new Set(Array.isArray(state.completedRounds)
+          ? state.completedRounds.filter(index => Number.isInteger(index) && index >= 0 && index < rounds.length)
+          : rounds.map((round, index) => round.length === 5 && index !== currentRound ? index : -1).filter(index => index >= 0));
         currentDistance = ['10m', '9m', '8m', '7m', '6m'].includes(state.currentDistance) ? state.currentDistance : (historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m');
         syncDistanceControl();
         editingHistoryId = state.editingHistoryId || null;
@@ -423,6 +433,8 @@
     }
 
     function showHistory() {
+      shotEditUndoSnapshot = null;
+      markCurrentRoundComplete();
       if (analysisMode) finishAnalysisMode();
       analysisMode = false;
       browsingMode = false;
@@ -528,8 +540,22 @@
       updateSaveButtonLabel();
     }
 
+    function markCurrentRoundComplete() {
+      if (shots.length === 5) {
+        completedRounds.add(currentRound);
+        persistBoardState();
+      }
+    }
+
+    function rememberCompletedRoundBeforeEdit() {
+      if (!analysisMode && !browsingMode && completedRounds.has(currentRound) && shots.length === 5 && !shotEditUndoSnapshot) {
+        shotEditUndoSnapshot = captureBoardSnapshot();
+      }
+    }
+
     function applyHistoryGame(record) {
       record.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
+      completedRounds = new Set(rounds.map((round, index) => round.length === 5 ? index : -1).filter(index => index >= 0));
       currentRound = 0;
       shots = rounds[currentRound];
       currentDistance = record.distance || '10m';
@@ -564,7 +590,7 @@
         return;
       }
       const record = historyRecords[targetIndex];
-      if (!record) { playSound('tap'); return; }
+      if (!record) { playSound('wrong'); return; }
       applyHistoryGame(record);
       analysisViewIndex = targetIndex;
       draw();
@@ -572,28 +598,36 @@
 
     function changeViewedRound(direction) {
       if (!browsingMode) return;
-      const targetRound = currentRound + direction;
-      if (targetRound < 0 || targetRound >= rounds.length) {
-        const currentGameIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
-        if (currentGameIndex < 0) { playSound('tap'); return; }
-        const targetGame = historyRecords[currentGameIndex + direction];
-        if (!targetGame) { playSound('tap'); return; }
-        const targetGameRound = direction > 0 ? 0 : rounds.length - 1;
-        if (!targetGame.rounds?.[targetGameRound]?.length) { playSound('tap'); return; }
-        applyHistoryGame(targetGame);
-        currentRound = targetGameRound;
+      for (let targetRound = currentRound + direction; targetRound >= 0 && targetRound < rounds.length; targetRound += direction) {
+        if (!rounds[targetRound].length) continue;
+        currentRound = targetRound;
         shots = rounds[currentRound];
         draw();
         return;
       }
-      if (!rounds[targetRound].length) { playSound('tap'); return; }
-      currentRound = targetRound;
-      shots = rounds[currentRound];
-      draw();
+
+      const currentGameIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
+      if (currentGameIndex >= 0) {
+        for (let gameIndex = currentGameIndex + direction; gameIndex >= 0 && gameIndex < historyRecords.length; gameIndex += direction) {
+          const targetGame = historyRecords[gameIndex];
+          const candidateRounds = direction > 0
+            ? Array.from({length:rounds.length}, (_, index) => index)
+            : Array.from({length:rounds.length}, (_, index) => rounds.length - 1 - index);
+          const targetRound = candidateRounds.find(index => targetGame.rounds?.[index]?.length);
+          if (targetRound === undefined) continue;
+          applyHistoryGame(targetGame);
+          currentRound = targetRound;
+          shots = rounds[currentRound];
+          draw();
+          return;
+        }
+      }
+      playSound('wrong');
     }
 
     function enterAnalysisMode() {
       if (shots.length !== 5 || rounds.filter(round => round.length > 0).length < 2) return;
+      markCurrentRoundComplete();
       analysisOriginState = captureBoardSnapshot();
       const recordIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
       analysisOriginIndex = recordIndex >= 0 ? recordIndex : historyRecords.length;
@@ -627,6 +661,8 @@
         editingHistoryId = record.id;
       }
       if (persistHistory()) {
+        shotEditUndoSnapshot = null;
+        cancelShotEditButton.hidden = true;
         updateScoreSource();
         updateSaveButtonLabel();
         persistBoardState();
@@ -638,6 +674,7 @@
     function loadSelectedHistory() {
       const record = historyRecords.find(item => item.id === selectedHistoryId);
       if (!record) return;
+      shotEditUndoSnapshot = null;
       if (analysisMode) finishAnalysisMode();
       analysisMode = false;
       browsingMode = false;
@@ -664,6 +701,7 @@
         return;
       }
       rounds.forEach(round => round.length = 0);
+      completedRounds.clear();
       currentRound = 0;
       shots = rounds[currentRound];
       nextShotId = 1;
@@ -704,13 +742,63 @@
     }
 
     let soundContext = null;
+    let soundResumePromise = null;
+    function resumeSoundContext() {
+      if (!soundContext) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return Promise.resolve(false);
+        soundContext = new AudioContextClass();
+      }
+      if (soundContext.state === 'running') return Promise.resolve(true);
+      if (!soundResumePromise) {
+        soundResumePromise = soundContext.resume()
+          .then(() => soundContext.state === 'running')
+          .catch(() => false)
+          .finally(() => { soundResumePromise = null; });
+      }
+      return soundResumePromise;
+    }
+    function warmSoundContext() {
+      try { resumeSoundContext(); } catch (_) { /* 音声準備に失敗しても操作は続行 */ }
+    }
+    document.addEventListener('pointerdown', warmSoundContext, {once:true, capture:true});
+    document.addEventListener('touchstart', warmSoundContext, {once:true, capture:true, passive:true});
+
     function playSound(kind) {
       try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!soundContext) soundContext = new AudioContextClass();
-        if (soundContext.state === 'suspended') soundContext.resume();
+        if (!soundContext || soundContext.state !== 'running') {
+          resumeSoundContext().then(isRunning => { if (isRunning) playSound(kind); });
+          return;
+        }
         const now = soundContext.currentTime;
+        // スワイプ行き止まり音
+        if (kind === 'wrong') {
+          const frequencies = [110, 116.5];
+          const buzzerGain = soundContext.createGain();
+          const filter = soundContext.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(520, now);
+          buzzerGain.gain.setValueAtTime(0.001, now);
+          buzzerGain.gain.linearRampToValueAtTime(0.25, now + 0.02);
+          buzzerGain.gain.setValueAtTime(0.25, now + 0.14);
+          buzzerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          buzzerGain.gain.setValueAtTime(0.001, now + 0.22);
+          buzzerGain.gain.linearRampToValueAtTime(0.28, now + 0.25);
+          buzzerGain.gain.setValueAtTime(0.28, now + 0.65);
+          buzzerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+          frequencies.forEach(frequency => {
+            const oscillator = soundContext.createOscillator();
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(frequency, now);
+            oscillator.connect(filter);
+            oscillator.start(now);
+            oscillator.stop(now + 0.88);
+          });
+          filter.connect(buzzerGain);
+          buzzerGain.connect(soundContext.destination);
+          return;
+        }
+        // 履歴表書込音
         if (kind === 'save') {
           [[988, 0, 0.14], [740, 0.19, 0.20]].forEach(([frequency, offset, duration]) => {
             const chime = soundContext.createOscillator();
@@ -732,6 +820,7 @@
         const oscillator = soundContext.createOscillator();
         const gain = soundContext.createGain();
         oscillator.type = 'sine';
+        // Ｗ矢検知音
         if (kind === 'w') {
           oscillator.frequency.setValueAtTime(880, now);
           oscillator.frequency.exponentialRampToValueAtTime(1320, now + 0.28);
@@ -741,6 +830,7 @@
           oscillator.start(now);
           oscillator.stop(now + 0.5);
         } else {
+          // 着矢点tap音
           oscillator.frequency.setValueAtTime(1050, now);
           oscillator.frequency.exponentialRampToValueAtTime(820, now + 0.055);
           gain.gain.setValueAtTime(0.001, now);
@@ -876,6 +966,8 @@
         if (selectable) {
           row.addEventListener('click', () => {
             if (analysisMode) return;
+            if (index !== currentRound) markCurrentRoundComplete();
+            shotEditUndoSnapshot = null;
             currentRound = index;
             shots = rounds[currentRound];
             draw();
@@ -884,6 +976,8 @@
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
               if (analysisMode) return;
+              if (index !== currentRound) markCurrentRoundComplete();
+              shotEditUndoSnapshot = null;
               currentRound = index;
               shots = rounds[currentRound];
               draw();
@@ -927,6 +1021,7 @@
       viewModeLabel.setAttribute('font-size', String(labelFontSize));
       roundLabel.textContent = analysisMode ? '分析Mode' : `Rnd.${currentRound + 1}`;
       viewModeLabel.textContent = browsingMode ? '閲覧Mode' : '';
+      cancelShotEditButton.hidden = !shotEditUndoSnapshot || analysisMode || browsingMode;
       const visibleShots = analysisMode
         ? rounds.flatMap((round, roundIndex) => round.map((shot, shotIndex) => ({...shot, analysisRoundIndex:roundIndex, analysisNumber:roundIndex * 5 + shotIndex + 1})))
         : shots;
@@ -1013,6 +1108,7 @@
       if (draggingIndex === null) return;
       if (pointerStartClient && Math.hypot(event.clientX - pointerStartClient.x, event.clientY - pointerStartClient.y) > 8) pointerMoved = true;
       if (!pointerMoved) return;
+      rememberCompletedRoundBeforeEdit();
       if (clusterSize(draggingClusterId) > 1) {
         const split = splitNewestWArrow(draggingClusterId);
         draggingIndex = split.index;
@@ -1136,6 +1232,7 @@
       if (!Number.isInteger(touchDragIndex) || touchDragIndex < 0) return;
       if (!touchMoved) return;
       event.preventDefault();
+      rememberCompletedRoundBeforeEdit();
       const clusterId = shots[touchDragIndex].clusterId;
       if (clusterSize(clusterId) > 1) touchDragIndex = splitNewestWArrow(clusterId).index;
       moveShotCluster(shots[touchDragIndex].clusterId, targetPoint(touch));
@@ -1189,6 +1286,7 @@
       if (analysisMode) finishAnalysisMode();
       else {
         if (shots.length !== 5 || rounds.filter(round => round.length > 0).length < 2) return;
+        shotEditUndoSnapshot = null;
         browsingMode = false;
         enterAnalysisMode();
       }
@@ -1197,6 +1295,8 @@
     browseButton.addEventListener('click', () => {
       if (browsingMode) browsingMode = false;
       else {
+        markCurrentRoundComplete();
+        shotEditUndoSnapshot = null;
         if (analysisMode) finishAnalysisMode();
         browsingMode = true;
         closeDistanceMenu();
@@ -1205,6 +1305,7 @@
     });
     undoButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
+      rememberCompletedRoundBeforeEdit();
       const removed = shots.pop();
       if (removed && removed.shotId === removed.motherId) {
         const remaining = shots.filter(shot => shot.clusterId === removed.clusterId);
@@ -1215,8 +1316,16 @@
       }
       draw();
     });
+    cancelShotEditButton.addEventListener('click', () => {
+      if (!shotEditUndoSnapshot || analysisMode || browsingMode) return;
+      restoreBoardSnapshot(shotEditUndoSnapshot);
+      shotEditUndoSnapshot = null;
+      draw();
+    });
     nextButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
+      markCurrentRoundComplete();
+      shotEditUndoSnapshot = null;
       if (currentRound === rounds.length - 1) {
         startNextGame();
         return;
@@ -1231,14 +1340,18 @@
     clearRoundButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
       if (!confirm(`Rnd.${currentRound + 1}を削除し、以降のRoundを繰り上げます。よろしいですか？`)) return;
+      shotEditUndoSnapshot = null;
       rounds.splice(currentRound, 1);
       rounds.push([]);
+      completedRounds = new Set(rounds.map((round, index) => round.length === 5 ? index : -1).filter(index => index >= 0));
       shots = rounds[currentRound];
       draw();
     });
     clearAllButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
       if (!confirm('Score Board上の全Roundを消去します。履歴表に保存済みのデータは残ります。よろしいですか？')) return;
+      shotEditUndoSnapshot = null;
+      completedRounds.clear();
       rounds.forEach(round => round.length = 0);
       currentRound = 0;
       shots = rounds[currentRound];
