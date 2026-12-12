@@ -67,11 +67,12 @@
     #open-history { color:#fff; background:#16745b; }
     #history-screen { width:min(100%,760px); height:100vh; height:100dvh; margin:auto; padding:18px 10px 16px; display:flex; flex-direction:column; overflow:hidden; }
     #history-screen[hidden] { display:none; }
-    .history-toolbar { display:flex; justify-content:center; gap:10px; margin-bottom:14px; }
-    .history-toolbar button { min-width:100px; font-size:18px; }
+    .history-toolbar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+    .history-toolbar button { min-width:0; padding:10px 4px; font-size:clamp(14px,4vw,18px); white-space:nowrap; }
     #history-back { background:#858585; color:#fff; }
     #history-update { background:#579bd2; color:#fff; }
     #history-delete { background:#ffeb3b; color:#c62828; }
+    #history-csv { background:#16745b; color:#fff; }
     .history-bottom-actions { display:flex; justify-content:center; gap:10px; padding:10px 0 2px; flex:none; }
     .history-bottom-actions button { width:130px; min-width:130px; font-size:18px; }
     #history-clear-all { background:#ffeb3b; color:#c62828; border:2px solid #c62828; }
@@ -221,6 +222,7 @@
       <button id="history-back" type="button">戻る</button>
       <button id="history-update" type="button" disabled>更新</button>
       <button id="history-delete" type="button" disabled>削除</button>
+      <button id="history-csv" type="button" disabled>CSV出力</button>
     </div>
     <div class="history-heading">
       <h2 class="history-title">スコア履歴表</h2>
@@ -257,6 +259,7 @@
     const historyBackButton = document.querySelector('#history-back');
     const historyUpdateButton = document.querySelector('#history-update');
     const historyDeleteButton = document.querySelector('#history-delete');
+    const historyCsvButton = document.querySelector('#history-csv');
     const historyClearAllButton = document.querySelector('#history-clear-all');
     const historyUndoClearButton = document.querySelector('#history-undo-clear');
     const scoreSource = document.querySelector('#score-source');
@@ -428,8 +431,40 @@
       document.querySelector('#history-table').hidden = false;
       historyUpdateButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
       historyDeleteButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
+      historyCsvButton.disabled = historyRecords.length === 0;
       historyClearAllButton.disabled = historyRecords.length === 0;
       historyUndoClearButton.hidden = deletedHistoryBackup === null;
+    }
+
+    function exportHistoryCsv() {
+      if (!historyRecords.length) return;
+      const csvCell = value => {
+        const text = String(value ?? '');
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      };
+      const rows = [['G', '1R', '2R', '3R', '4R', '5R', '6R', '合計', 'avg.', '距離', '日時']];
+      historyRecords.forEach((record, index) => {
+        const summary = summarizeRounds(record.rounds);
+        rows.push([
+          index + 1,
+          ...summary.ends.map((score, roundIndex) => record.rounds[roundIndex]?.length ? score : ''),
+          summary.total,
+          summary.average,
+          record.distance || '8m',
+          record.date || ''
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ScoreHistory_${formatHistoryDate()}.csv`;
+      link.style.display = 'none';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function showHistory() {
@@ -1401,6 +1436,7 @@
     historyTopButton.addEventListener('click', showHistory);
     historyBackButton.addEventListener('click', showBoard);
     historyUpdateButton.addEventListener('click', loadSelectedHistory);
+    historyCsvButton.addEventListener('click', exportHistoryCsv);
     historyClearAllButton.addEventListener('click', clearAllHistory);
     historyUndoClearButton.addEventListener('click', undoClearHistory);
     historyDeleteButton.addEventListener('click', () => {
