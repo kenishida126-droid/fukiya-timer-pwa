@@ -487,13 +487,13 @@
 
     function updateScoreSource() {
       if (!editingHistoryId) {
-        scoreSource.textContent = 'New Score';
+        scoreSource.textContent = `G${String(historyRecords.length + 1).padStart(2, '0')}：New Score`;
         return;
       }
       const recordIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
       if (recordIndex < 0) {
         editingHistoryId = null;
-        scoreSource.textContent = 'New Score';
+        scoreSource.textContent = `G${String(historyRecords.length + 1).padStart(2, '0')}：New Score`;
         return;
       }
       const record = historyRecords[recordIndex];
@@ -681,6 +681,11 @@
       analysisButton.setAttribute('aria-pressed', 'false');
       browseButton.setAttribute('aria-pressed', 'false');
       applyHistoryGame(record);
+      if (!isFullGame(record.rounds)) {
+        const lastRecordedRound = record.rounds.reduce((lastIndex, round, index) => round.length > 0 ? index : lastIndex, -1);
+        currentRound = Math.max(0, lastRecordedRound);
+        shots = rounds[currentRound];
+      }
       showBoard();
       draw();
     }
