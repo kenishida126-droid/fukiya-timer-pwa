@@ -67,16 +67,16 @@
     #open-history { color:#fff; background:#16745b; }
     #history-screen { width:min(100%,760px); height:100vh; height:100dvh; margin:auto; padding:18px 10px 16px; display:flex; flex-direction:column; overflow:hidden; }
     #history-screen[hidden] { display:none; }
-    .history-toolbar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
-    .history-toolbar button { min-width:0; padding:10px 4px; font-size:clamp(14px,4vw,18px); white-space:nowrap; }
+    .history-toolbar { display:flex; justify-content:center; gap:10px; margin-bottom:14px; }
+    .history-toolbar button { min-width:100px; font-size:18px; }
     #history-back { background:#858585; color:#fff; }
     #history-update { background:#579bd2; color:#fff; }
     #history-delete { background:#ffeb3b; color:#c62828; }
-    #history-csv { background:#16745b; color:#fff; }
     .history-bottom-actions { display:flex; justify-content:center; gap:10px; padding:10px 0 2px; flex:none; }
     .history-bottom-actions button { width:130px; min-width:130px; font-size:18px; }
     #history-clear-all { background:#ffeb3b; color:#c62828; border:2px solid #c62828; }
     #history-undo-clear { background:#fff; color:#c62828; border:2px solid #c62828; }
+    #history-csv { background:#16745b; color:#fff; }
     .history-heading { position:relative; height:30px; margin:4px 0 3px; }
     .history-title { text-align:left; margin:0; font-size:24px; line-height:30px; }
     .history-overall-average { position:absolute; left:240px; bottom:0; color:#e32636; font-size:24px; line-height:30px; font-weight:800; white-space:nowrap; }
@@ -222,7 +222,6 @@
       <button id="history-back" type="button">戻る</button>
       <button id="history-update" type="button" disabled>更新</button>
       <button id="history-delete" type="button" disabled>削除</button>
-      <button id="history-csv" type="button" disabled>CSV出力</button>
     </div>
     <div class="history-heading">
       <h2 class="history-title">スコア履歴表</h2>
@@ -238,6 +237,7 @@
     </div>
     <div class="history-bottom-actions">
       <button id="history-clear-all" type="button">全消去</button>
+      <button id="history-csv" type="button" disabled>CSV出力</button>
       <button id="history-undo-clear" type="button" hidden>消去取消</button>
     </div>
   </section>
@@ -434,6 +434,7 @@
       historyCsvButton.disabled = historyRecords.length === 0;
       historyClearAllButton.disabled = historyRecords.length === 0;
       historyUndoClearButton.hidden = deletedHistoryBackup === null;
+      historyCsvButton.hidden = deletedHistoryBackup !== null;
     }
 
     function exportHistoryCsv() {
