@@ -159,7 +159,7 @@
           <circle cx="130" cy="130" r="60" fill="#df2738"/>
           <circle cx="130" cy="130" r="30" fill="#fff"/>
           <circle cx="130" cy="130" r="5" fill="#111"/>
-          <text id="round-label" x="11" y="23" fill="#c62828" font-size="15" font-weight="800" font-family="system-ui, sans-serif" pointer-events="none" aria-hidden="true">Rnd.1</text>
+          <text id="round-label" x="11" y="23" fill="#0000ff" font-size="15" font-weight="800" font-family="system-ui, sans-serif" pointer-events="none" aria-hidden="true">Rnd.1</text>
           <text id="view-mode-label" x="249" y="23" text-anchor="end" fill="#c62828" font-size="15" font-weight="800" font-family="system-ui, sans-serif" pointer-events="none" aria-hidden="true"></text>
           <g aria-hidden="true" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle" fill="#20272c" stroke="#20272c" stroke-width=".25" paint-order="stroke fill">
             <g><circle cx="130" cy="25" r="7.5" fill="#edf3ff"/><text x="130" y="28">1</text></g>
@@ -1027,8 +1027,10 @@
       const labelFontSize = 20 * 260 / svg.getBoundingClientRect().width;
       roundLabel.setAttribute('font-size', String(analysisMode ? labelFontSize : 15));
       viewModeLabel.setAttribute('font-size', String(labelFontSize));
+      roundLabel.setAttribute('fill', '#0000ff');
+      viewModeLabel.setAttribute('fill', browsingMode ? '#0000ff' : '#c62828');
       roundLabel.textContent = analysisMode ? '分析Mode' : `Rnd.${currentRound + 1}`;
-      viewModeLabel.textContent = browsingMode ? '閲覧Mode' : '';
+      viewModeLabel.textContent = browsingMode ? '閲覧Mode' : analysisMode ? '' : '描写Mode';
       cancelShotEditButton.hidden = !shotEditUndoSnapshot || analysisMode || browsingMode;
       const visibleShots = analysisMode
         ? rounds.flatMap((round, roundIndex) => round.map((shot, shotIndex) => ({...shot, analysisRoundIndex:roundIndex, analysisNumber:roundIndex * 5 + shotIndex + 1})))
