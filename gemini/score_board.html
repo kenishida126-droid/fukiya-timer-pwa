@@ -766,10 +766,13 @@
 
     function playSound(kind) {
       try {
-        if (!soundContext || soundContext.state !== 'running') {
-          resumeSoundContext().then(isRunning => { if (isRunning) playSound(kind); });
-          return;
+        if (!soundContext) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          soundContext = new AudioContextClass();
         }
+        // iPhone Safariでは、ユーザー操作中にresume()を呼び、音をその場でscheduleする。
+        if (soundContext.state !== 'running') soundContext.resume().catch(() => {});
         const now = soundContext.currentTime;
         // スワイプ行き止まり音
         if (kind === 'wrong') {
