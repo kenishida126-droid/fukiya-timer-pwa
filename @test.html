@@ -83,7 +83,7 @@
     .history-overall-average span { display:inline-block; width:46px; text-align:center; font-size:22px; line-height:30px; }
     .history-overall-average small { position:absolute; top:0; right:100%; font-size:17.6px; line-height:30px; font-weight:800; white-space:nowrap; }
     .history-table-wrap { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-    #history-table { width:506px; min-width:506px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; border-left:2px solid #83b96b; border-top:2px solid #83b96b; }
+    #history-table { width:646px; min-width:646px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; border-left:2px solid #83b96b; border-top:2px solid #83b96b; }
     #history-table th, #history-table td { border-right:1px solid #83b96b; border-bottom:1px solid #83b96b; padding:5px 2px; text-align:center; white-space:nowrap; overflow:hidden; }
     #history-table th { position:sticky; top:0; z-index:2; background:#e7f0e2; color:var(--ink); font-weight:500; border-top:2px solid #83b96b; box-shadow:0 1px 0 #83b96b; }
     #history-table tr > :first-child { border-left:2px solid #83b96b; }
@@ -97,6 +97,7 @@
     #history-table tbody tr td.round-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
     #history-table tbody tr td.round-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
     #history-table tbody tr td.round-under25 { background:#111; color:#fff; font-weight:800; }
+    #history-table tbody td.history-note-cell { text-align:left; text-overflow:ellipsis; cursor:pointer; }
     #history-table tbody tr td.total-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
     #history-table tbody tr td.total-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
     #history-table tbody tr td.total-under150 { background:#111; color:#fff; font-weight:800; }
@@ -130,6 +131,19 @@
     #score-rows tr.selected td.score-end-perfect, #score-rows tr:active td.score-end-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; }
     #score-rows tr.selected td.score-end-silver, #score-rows tr:active td.score-end-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; }
     #score-rows tr.selected td.score-end-under25, #score-rows tr:active td.score-end-under25 { background:#111; color:#fff; }
+    #score-table tfoot td.note-cell { padding:9px 5px; text-align:left; font-size:clamp(14px,5.0vw,24px); line-height:clamp(22px,7.2vw,36px); font-weight:600; background:#e7f0e2; cursor:pointer; overflow:hidden; }
+    .note-label { margin-right:8px; }
+    #note-summary { display:inline-block; width:calc(100% - 72px); max-width:calc(100% - 72px); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+    .note-dialog { position:fixed; z-index:1000; inset:0; display:grid; place-items:start center; overflow-y:auto; padding:max(74px,calc(env(safe-area-inset-top) + 66px)) 18px 18px; background:#0008; }
+    .note-dialog[hidden] { display:none; }
+    .note-dialog-panel { width:min(560px,100%); max-height:calc(100dvh - max(92px,calc(env(safe-area-inset-top) + 84px))); overflow-y:auto; -webkit-overflow-scrolling:touch; padding:18px; border-radius:14px; background:#fff; box-shadow:0 8px 30px #0005; }
+    .note-dialog-title { margin:0 0 10px; font-size:20px; font-weight:800; }
+    #note-input { display:block; width:100%; min-height:150px; padding:10px; border:1px solid #8b9692; border-radius:6px; background:#fff; color:#111; font:18px/1.45 system-ui,-apple-system,"Noto Sans JP",sans-serif; white-space:pre-wrap; resize:vertical; user-select:text; -webkit-user-select:text; -webkit-touch-callout:default; touch-action:pan-y pinch-zoom; }
+    .note-color-actions { display:flex; justify-content:center; gap:28px; margin-top:16px; }
+    .note-color-button { width:38px; height:38px; padding:0; border:2px solid #666; border-radius:4px; }
+    .note-color-black { background:#111; }
+    .note-color-red { background:#e32636; }
+    .note-color-blue { background:#0000ff; }
     .boundary-note { margin:9px 0 0; text-align:center; font-size:12px; color:var(--muted); }
   </style>
 </head>
@@ -202,9 +216,10 @@
         <div id="average" class="average" hidden>avg.= <span id="average-value" class="average-value"></span></div>
       </div>
       <div class="score-wrap">
-        <table aria-label="ラウンドごとのスコア">
+        <table id="score-table" aria-label="ラウンドごとのスコア">
           <thead><tr><th>Rnd.</th><th>Shots</th><th>End</th><th>Acc</th></tr></thead>
           <tbody id="score-rows"></tbody>
+          <tfoot><tr><td id="note-cell" class="note-cell" colspan="4" role="button" tabindex="0" aria-label="Noteを編集"><span class="note-label">Note:</span><span id="note-summary"></span></td></tr></tfoot>
         </table>
       </div>
       <div class="clear-actions">
@@ -229,8 +244,8 @@
     </div>
     <div class="history-table-wrap">
       <table id="history-table" aria-label="保存したスコア履歴">
-        <colgroup><col style="width:30px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:46px"><col style="width:56px"><col style="width:52px"><col style="width:112px"></colgroup>
-        <thead><tr><th>G</th><th>1R</th><th>2R</th><th>3R</th><th>4R</th><th>5R</th><th>6R</th><th>合計</th><th>avg.</th><th>距離</th><th>日時</th></tr></thead>
+        <colgroup><col style="width:30px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:46px"><col style="width:56px"><col style="width:52px"><col style="width:112px"><col style="width:140px"></colgroup>
+        <thead><tr><th>G</th><th>1R</th><th>2R</th><th>3R</th><th>4R</th><th>5R</th><th>6R</th><th>合計</th><th>avg.</th><th>距離</th><th>日時</th><th>備考</th></tr></thead>
         <tbody id="history-rows"></tbody>
       </table>
       <p id="history-empty" class="history-empty" hidden>履歴はまだありません</p>
@@ -241,6 +256,17 @@
       <button id="history-undo-clear" type="button" hidden>消去取消</button>
     </div>
   </section>
+  <div id="note-dialog" class="note-dialog" hidden>
+    <div class="note-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="note-dialog-title">
+      <h2 id="note-dialog-title" class="note-dialog-title">Note:</h2>
+      <textarea id="note-input" aria-label="Noteを入力" rows="5" enterkeyhint="enter"></textarea>
+      <div class="note-color-actions" aria-label="文字色を選んで確定">
+        <button class="note-color-button note-color-black" type="button" data-note-color="#111111" aria-label="黒で確定"></button>
+        <button class="note-color-button note-color-red" type="button" data-note-color="#e32636" aria-label="赤で確定"></button>
+        <button class="note-color-button note-color-blue" type="button" data-note-color="#0000ff" aria-label="青で確定"></button>
+      </div>
+    </div>
+  </div>
   <script>
     const svg = document.querySelector('#target');
     const shotsGroup = document.querySelector('#shots');
@@ -274,11 +300,19 @@
     const viewModeLabel = document.querySelector('#view-mode-label');
     const cancelShotEditButton = document.querySelector('#cancel-shot-edit');
     const scoreRows = document.querySelector('#score-rows');
+    const noteCell = document.querySelector('#note-cell');
+    const noteSummary = document.querySelector('#note-summary');
+    const noteDialog = document.querySelector('#note-dialog');
+    const noteInput = document.querySelector('#note-input');
+    const noteColorButtons = Array.from(document.querySelectorAll('[data-note-color]'));
     const average = document.querySelector('#average');
     const averageValue = document.querySelector('#average-value');
     const rounds = Array.from({length: 6}, () => []);
     let currentRound = 0;
     let shots = rounds[currentRound];
+    let gameNote = '';
+    let gameNoteColor = '#111111';
+    let noteEditingHistoryId = null;
     let analysisMode = false;
     let browsingMode = false;
     let shotEditUndoSnapshot = null;
@@ -333,6 +367,65 @@
       distanceOptions.forEach(option => option.setAttribute('aria-selected', String(option.dataset.distance === currentDistance)));
     }
 
+    function syncNoteDisplay() {
+      noteSummary.textContent = gameNote;
+      noteSummary.style.color = gameNoteColor;
+      noteCell.setAttribute('aria-label', gameNote ? `Note: ${gameNote}` : 'Noteを編集');
+    }
+
+    function openNoteDialog(record = null) {
+      if (record) {
+        noteEditingHistoryId = record.id;
+        noteInput.value = record.note || '';
+        noteInput.style.color = ['#111111', '#e32636', '#0000ff'].includes(record.noteColor) ? record.noteColor : '#111111';
+      } else {
+        if (analysisMode || browsingMode) return;
+        noteEditingHistoryId = null;
+        noteInput.value = gameNote;
+        noteInput.style.color = gameNoteColor;
+      }
+      noteDialog.hidden = false;
+      noteInput.focus();
+    }
+
+    function closeNoteDialog() {
+      noteDialog.hidden = true;
+      noteInput.blur();
+      noteEditingHistoryId = null;
+    }
+
+    function commitNote(color) {
+      if (noteEditingHistoryId) {
+        const record = historyRecords.find(item => item.id === noteEditingHistoryId);
+        if (!record) { closeNoteDialog(); return; }
+        const oldNote = record.note || '';
+        const oldColor = record.noteColor || '#111111';
+        record.note = noteInput.value;
+        record.noteColor = color;
+        if (!persistHistory()) {
+          record.note = oldNote;
+          record.noteColor = oldColor;
+          return;
+        }
+        if (editingHistoryId === record.id) {
+          gameNote = record.note;
+          gameNoteColor = record.noteColor;
+          updateSaveButtonLabel();
+          persistBoardState();
+        }
+        selectedHistoryId = record.id;
+        closeNoteDialog();
+        renderHistory();
+        return;
+      }
+      gameNote = noteInput.value;
+      gameNoteColor = color;
+      closeNoteDialog();
+      syncNoteDisplay();
+      updateSaveButtonLabel();
+      persistBoardState();
+    }
+
     function closeDistanceMenu() {
       distanceMenu.hidden = true;
       distanceButton.setAttribute('aria-expanded', 'false');
@@ -345,6 +438,8 @@
           rounds:rounds.map(round => round.map(shot => ({...shot}))),
           currentRound,
           completedRounds:Array.from(completedRounds),
+          gameNote,
+          gameNoteColor,
           currentDistance,
           editingHistoryId,
           nextShotId,
@@ -365,6 +460,8 @@
         completedRounds = new Set(Array.isArray(state.completedRounds)
           ? state.completedRounds.filter(index => Number.isInteger(index) && index >= 0 && index < rounds.length)
           : rounds.map((round, index) => round.length === 5 && index !== currentRound ? index : -1).filter(index => index >= 0));
+        gameNote = typeof state.gameNote === 'string' ? state.gameNote : '';
+        gameNoteColor = ['#111111', '#e32636', '#0000ff'].includes(state.gameNoteColor) ? state.gameNoteColor : '#111111';
         currentDistance = ['10m', '9m', '8m', '7m', '6m'].includes(state.currentDistance) ? state.currentDistance : (historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m');
         syncDistanceControl();
         editingHistoryId = state.editingHistoryId || null;
@@ -406,7 +503,7 @@
           });
         }
         const summary = record ? summarizeRounds(record.rounds) : null;
-        const values = [String(index + 1), ...(summary ? summary.ends.map((score, roundIndex) => record.rounds[roundIndex].length ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', record ? (record.distance || '8m') : '', record ? (record.date || '') : ''];
+        const values = [String(index + 1), ...(summary ? summary.ends.map((score, roundIndex) => record.rounds[roundIndex].length ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', record ? (record.distance || '8m') : '', record ? (record.date || '') : '', record ? (record.note || '') : ''];
         values.forEach((value, cellIndex) => {
           const cell = document.createElement('td');
           cell.textContent = value;
@@ -423,6 +520,19 @@
             else if (totalScore < 150) cell.classList.add('total-under150');
           }
           if (cellIndex === 8) cell.classList.add('avg-cell');
+          if (cellIndex === 11 && record) {
+            cell.classList.add('history-note-cell');
+            cell.style.color = ['#111111', '#e32636', '#0000ff'].includes(record.noteColor) ? record.noteColor : '#111111';
+            cell.title = record.note || '';
+            cell.addEventListener('click', event => {
+              event.stopPropagation();
+              if (selectedHistoryId === record.id) openNoteDialog(record);
+              else {
+                selectedHistoryId = record.id;
+                renderHistory();
+              }
+            });
+          }
           row.append(cell);
         });
         historyRows.append(row);
@@ -443,7 +553,7 @@
         const text = String(value ?? '');
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
       };
-      const rows = [['G', '1R', '2R', '3R', '4R', '5R', '6R', '合計', 'avg.', '距離', '日時']];
+      const rows = [['G', '1R', '2R', '3R', '4R', '5R', '6R', '合計', 'avg.', '距離', '日時', '備考']];
       historyRecords.forEach((record, index) => {
         const summary = summarizeRounds(record.rounds);
         rows.push([
@@ -452,7 +562,8 @@
           summary.total,
           summary.average,
           record.distance || '8m',
-          record.date || ''
+          record.date || '',
+          record.note || ''
         ]);
       });
       const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
@@ -545,7 +656,8 @@
           return current && ['x', 'y', 'shotId', 'clusterId', 'motherId'].every(key => current[key] === shot[key]);
         });
       });
-      return Boolean(sameRounds && record.distance === currentDistance);
+      const sameNote = (record?.note || '') === gameNote && (record?.noteColor || '#111111') === gameNoteColor;
+      return Boolean(sameRounds && record.distance === currentDistance && sameNote);
     }
 
     function updateSaveButtonLabel() {
@@ -556,6 +668,8 @@
       return {
         rounds:rounds.map(round => round.map(shot => ({...shot}))),
         currentRound,
+        gameNote,
+        gameNoteColor,
         currentDistance,
         editingHistoryId,
         nextShotId,
@@ -567,6 +681,8 @@
       snapshot.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
       currentRound = snapshot.currentRound;
       shots = rounds[currentRound];
+      gameNote = snapshot.gameNote || '';
+      gameNoteColor = snapshot.gameNoteColor || '#111111';
       currentDistance = snapshot.currentDistance;
       editingHistoryId = snapshot.editingHistoryId;
       nextShotId = snapshot.nextShotId;
@@ -592,6 +708,8 @@
     function applyHistoryGame(record) {
       record.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
       completedRounds = new Set(rounds.map((round, index) => round.length === 5 ? index : -1).filter(index => index >= 0));
+      gameNote = typeof record.note === 'string' ? record.note : '';
+      gameNoteColor = ['#111111', '#e32636', '#0000ff'].includes(record.noteColor) ? record.noteColor : '#111111';
       currentRound = 0;
       shots = rounds[currentRound];
       currentDistance = record.distance || '10m';
@@ -685,14 +803,14 @@
         if (index >= 0) {
           const existing = historyRecords[index];
           const date = isFullGame(existing.rounds) && isFullGame(savedRounds) ? (existing.date || formatHistoryDate()) : formatHistoryDate();
-          historyRecords[index] = {...existing, rounds:savedRounds, distance:currentDistance, date};
+          historyRecords[index] = {...existing, rounds:savedRounds, distance:currentDistance, date, note:gameNote, noteColor:gameNoteColor};
         } else {
-          const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate()};
+          const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate(), note:gameNote, noteColor:gameNoteColor};
           historyRecords.push(record);
           editingHistoryId = record.id;
         }
       } else {
-        const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate()};
+        const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate(), note:gameNote, noteColor:gameNoteColor};
         historyRecords.push(record);
         editingHistoryId = record.id;
       }
@@ -743,6 +861,8 @@
       }
       rounds.forEach(round => round.length = 0);
       completedRounds.clear();
+      gameNote = '';
+      gameNoteColor = '#111111';
       currentRound = 0;
       shots = rounds[currentRound];
       nextShotId = 1;
@@ -1060,6 +1180,7 @@
     }
 
     function draw(updateScore = true) {
+      syncNoteDisplay();
       const labelFontSize = 20 * 260 / svg.getBoundingClientRect().width;
       roundLabel.setAttribute('font-size', String(analysisMode ? labelFontSize : 15));
       viewModeLabel.setAttribute('font-size', String(labelFontSize));
@@ -1399,6 +1520,8 @@
       shotEditUndoSnapshot = null;
       completedRounds.clear();
       rounds.forEach(round => round.length = 0);
+      gameNote = '';
+      gameNoteColor = '#111111';
       currentRound = 0;
       shots = rounds[currentRound];
       editingHistoryId = null;
@@ -1407,6 +1530,19 @@
       saveScoreButton.textContent = '記　録';
       updateScoreSource();
       draw();
+    });
+    noteCell.addEventListener('click', () => openNoteDialog());
+    noteCell.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openNoteDialog();
+      }
+    });
+    noteColorButtons.forEach(button => button.addEventListener('click', () => commitNote(button.dataset.noteColor)));
+    noteDialog.addEventListener('click', event => {
+      if (event.target === noteDialog) {
+        closeNoteDialog();
+      }
     });
     saveScoreButton.addEventListener('click', () => {
       const needsRecordingSound = !currentScoreMatchesHistory();
@@ -1427,7 +1563,10 @@
       if (!event.target.closest('.distance-picker')) closeDistanceMenu();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') closeDistanceMenu();
+      if (event.key === 'Escape') {
+        closeDistanceMenu();
+        if (!noteDialog.hidden) closeNoteDialog();
+      }
     });
     window.addEventListener('pagehide', persistBoardState);
     document.addEventListener('visibilitychange', () => {
