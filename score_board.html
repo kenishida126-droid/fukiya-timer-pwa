@@ -93,6 +93,8 @@
     #history-table tbody td:nth-child(n+2):nth-child(-n+8) { font-weight:800; }
     #history-table tbody tr { cursor:pointer; }
     #history-table tbody tr.selected td { background:#fff2c9; }
+    #history-table tbody td.incomplete-game { background:#ffeb3b; color:#c62828; font-weight:900; }
+    #history-table tbody tr.selected td.incomplete-game { background:#ffeb3b; color:#c62828; font-weight:900; }
     #history-table td.score-high { color:#e32636; font-weight:800; }
     #history-table tbody tr td.round-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
     #history-table tbody tr td.round-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
@@ -507,6 +509,7 @@
         values.forEach((value, cellIndex) => {
           const cell = document.createElement('td');
           cell.textContent = value;
+          if (cellIndex === 0 && record && record.rounds.some(round => round.length > 0 && round.length < 5)) cell.classList.add('incomplete-game');
           if (cellIndex >= 1 && cellIndex <= 6 && value !== '') {
             const roundScore = Number(value);
             if (roundScore === 35) cell.classList.add('round-perfect');
