@@ -12,6 +12,7 @@ const CACHE_NAME = 'fukiya-timer-pwa-20261214-1';
 const PRECACHE_URLS = [
   '/fukiya-timer-pwa/',
   '/fukiya-timer-pwa/index.html',
+  '/fukiya-timer-pwa/score_board.html',
 
   // 取扱説明書もcashing対象に 26.10.25～
   '/fukiya-timer-pwa/manual.pdf',
@@ -23,7 +24,6 @@ const PRECACHE_URLS = [
   '/fukiya-timer-pwa/extra/index.html',
   '/fukiya-timer-pwa/gemini/',
   '/fukiya-timer-pwa/gemini/index.html',
-  '/fukiya-timer-pwa/gemini/score_board.html',
 
   // official images
   '/fukiya-timer-pwa/official/key_lock.png',
