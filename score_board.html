@@ -73,10 +73,13 @@
     #history-update { background:#579bd2; color:#fff; }
     #history-delete { background:#ffeb3b; color:#c62828; }
     .history-bottom-actions { display:flex; justify-content:center; gap:10px; padding:10px 0 2px; flex:none; }
-    .history-bottom-actions button { width:130px; min-width:130px; font-size:18px; }
+    .history-bottom-actions button { flex:1 1 0; width:auto; min-width:0; max-width:130px; padding:10px 2px; font-size:clamp(14px,4.6vw,18px); white-space:nowrap; }
     #history-clear-all { background:#ffeb3b; color:#c62828; border:2px solid #c62828; }
+    #history-clear-all.confirming { background:#c62828; color:#fff; border-color:#8e0000; }
     #history-undo-clear { background:#fff; color:#c62828; border:2px solid #c62828; }
     #history-csv { background:#16745b; color:#fff; }
+    #history-backup { background:#579bd2; color:#fff; }
+    #history-restore { background:#16745b; color:#fff; }
     .history-heading { position:relative; height:30px; margin:4px 0 3px; }
     .history-title { text-align:left; margin:0; font-size:24px; line-height:30px; }
     .history-overall-average { position:absolute; left:245px; bottom:0; color:#e32636; font-size:24px; line-height:30px; font-weight:800; white-space:nowrap; }
@@ -90,6 +93,7 @@
     #history-table tr > :last-child { border-right:2px solid #83b96b; }
     #history-table tbody tr:last-child td { border-bottom:2px solid #83b96b; }
     #history-table td { height:36px; }
+    .history-date-input { display:block; width:100%; min-width:0; margin:0; padding:0; border:0; outline:1px solid #579bd2; background:transparent; color:inherit; font:inherit; text-align:center; user-select:text; -webkit-user-select:text; }
     #history-table tbody td:nth-child(n+2):nth-child(-n+8) { font-weight:800; }
     #history-table tbody tr { cursor:pointer; }
     #history-table tbody tr.selected td { background:#fff2c9; }
@@ -152,7 +156,7 @@
 <body>
   <main>
     <header>
-      <div class="credit">ver.1.0　by Ken.Ishida</div>
+      <div class="credit">ver.2.0　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -254,9 +258,12 @@
     </div>
     <div class="history-bottom-actions">
       <button id="history-clear-all" type="button">全消去</button>
-      <button id="history-csv" type="button" disabled>CSV出力</button>
       <button id="history-undo-clear" type="button" hidden>消去取消</button>
+      <button id="history-restore" type="button" hidden>Restore</button>
+      <button id="history-csv" type="button" disabled>CSV出力</button>
+      <button id="history-backup" type="button" hidden>Backup</button>
     </div>
+    <input id="history-restore-file" type="file" accept="application/json,.json" hidden>
   </section>
   <div id="note-dialog" class="note-dialog" hidden>
     <div class="note-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="note-dialog-title">
@@ -288,6 +295,9 @@
     const historyUpdateButton = document.querySelector('#history-update');
     const historyDeleteButton = document.querySelector('#history-delete');
     const historyCsvButton = document.querySelector('#history-csv');
+    const historyBackupButton = document.querySelector('#history-backup');
+    const historyRestoreButton = document.querySelector('#history-restore');
+    const historyRestoreFile = document.querySelector('#history-restore-file');
     const historyClearAllButton = document.querySelector('#history-clear-all');
     const historyUndoClearButton = document.querySelector('#history-undo-clear');
     const scoreSource = document.querySelector('#score-source');
@@ -328,8 +338,10 @@
     let nextClusterId = 1;
     const HISTORY_KEY = 'sportsFukiyaScoreHistory.v1';
     const BOARD_STATE_KEY = 'sportsFukiyaCurrentBoard.v1';
+    const BACKUP_FORMAT = 'sports-fukiya-scoreboard-backup';
     let historyRecords = loadHistory();
     let deletedHistoryBackup = null;
+    let pendingClearConfirmation = false;
     let currentDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
     syncDistanceControl();
     let selectedHistoryId = null;
@@ -484,6 +496,81 @@
       return savedRounds.length === 6 && savedRounds.every(round => round.length === 5);
     }
 
+    function isValidHistoryDate(value) {
+      if (!/^\d{6}-\d{4}$/.test(value)) return false;
+      const year = 2000 + Number(value.slice(0, 2));
+      const month = Number(value.slice(2, 4));
+      const day = Number(value.slice(4, 6));
+      const hour = Number(value.slice(7, 9));
+      const minute = Number(value.slice(9, 11));
+      const date = new Date(year, month - 1, day, hour, minute);
+      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day || date.getHours() !== hour || date.getMinutes() !== minute) return false;
+      return date.getTime() <= Date.now();
+    }
+
+    function beginHistoryDateEdit(record, cell) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'history-date-input';
+      input.value = record.date || '';
+      input.maxLength = 11;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.inputMode = 'numeric';
+      input.pattern = '[0-9]*';
+      input.setAttribute('aria-label', '日時 yymmdd-hhmm');
+      input.setAttribute('enterkeyhint', 'done');
+      cell.replaceChildren(input);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+
+      input.addEventListener('input', () => {
+        const digitsBeforeCursor = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length;
+        const digits = input.value.replace(/\D/g, '').slice(0, 10);
+        input.value = digits.length >= 6 ? `${digits.slice(0, 6)}-${digits.slice(6)}` : digits;
+        const cursor = Math.min(input.value.length, digitsBeforeCursor + (digitsBeforeCursor >= 6 ? 1 : 0));
+        input.setSelectionRange(cursor, cursor);
+      });
+
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          renderHistory();
+          return;
+        }
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        const newDate = input.value.trim();
+        if (!/^\d{6}-\d{4}$/.test(newDate)) {
+          playSound('wrong');
+          alert('日時は yymmdd-hhmm の形式で入力してください。');
+          input.focus();
+          input.setSelectionRange(0, input.value.length);
+          return;
+        }
+        if (!isValidHistoryDate(newDate)) {
+          playSound('wrong');
+          alert('存在しない日時、または未来の日時は登録できません。');
+          input.focus();
+          input.setSelectionRange(0, input.value.length);
+          return;
+        }
+        const oldDate = record.date || '';
+        record.date = newDate;
+        if (!persistHistory()) {
+          record.date = oldDate;
+          renderHistory();
+          return;
+        }
+        if (editingHistoryId === record.id) {
+          updateScoreSource();
+          updateSaveButtonLabel();
+          persistBoardState();
+        }
+        renderHistory();
+      });
+    }
+
     function renderHistory() {
       historyRows.replaceChildren();
       const fullRoundRecords = historyRecords.filter(record => isFullGame(record.rounds));
@@ -536,6 +623,18 @@
               }
             });
           }
+          if (cellIndex === 10 && record) {
+            cell.addEventListener('click', event => {
+              event.stopPropagation();
+              if (cell.querySelector('input')) return;
+              if (selectedHistoryId !== record.id) {
+                selectedHistoryId = record.id;
+                renderHistory();
+                return;
+              }
+              beginHistoryDateEdit(record, cell);
+            });
+          }
           row.append(cell);
         });
         historyRows.append(row);
@@ -546,8 +645,13 @@
       historyDeleteButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
       historyCsvButton.disabled = historyRecords.length === 0;
       historyClearAllButton.disabled = historyRecords.length === 0;
-      historyUndoClearButton.hidden = deletedHistoryBackup === null;
-      historyCsvButton.hidden = deletedHistoryBackup !== null;
+      historyClearAllButton.textContent = pendingClearConfirmation ? '続行？' : '全消去';
+      historyClearAllButton.classList.toggle('confirming', pendingClearConfirmation);
+      historyUndoClearButton.textContent = '消去取消';
+      historyUndoClearButton.hidden = deletedHistoryBackup === null && !pendingClearConfirmation;
+      historyCsvButton.hidden = deletedHistoryBackup !== null || pendingClearConfirmation;
+      historyBackupButton.hidden = historyRecords.length === 0 || pendingClearConfirmation;
+      historyRestoreButton.hidden = historyRecords.length > 0 && !pendingClearConfirmation;
     }
 
     function exportHistoryCsv() {
@@ -582,6 +686,72 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function validBackupShot(shot) {
+      return shot && ['x', 'y', 'shotId', 'clusterId', 'motherId'].every(key => typeof shot[key] === 'number' && Number.isFinite(shot[key]));
+    }
+
+    function validBackupRounds(savedRounds) {
+      return Array.isArray(savedRounds) && savedRounds.length === 6 && savedRounds.every(round => Array.isArray(round) && round.length <= 5 && round.every(validBackupShot));
+    }
+
+    function isValidScoreBoardBackup(data) {
+      if (!data || data.format !== BACKUP_FORMAT || data.version !== 1 || !Array.isArray(data.historyRecords)) return false;
+      const validHistory = data.historyRecords.every(record => record && typeof record.id === 'string' && validBackupRounds(record.rounds));
+      return validHistory;
+    }
+
+    function exportScoreBoardBackup() {
+      if (!historyRecords.length) return;
+      const backup = {
+        format:BACKUP_FORMAT,
+        version:1,
+        exportedAt:new Date().toISOString(),
+        historyRecords
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ScoreBackup_${formatHistoryDate()}.json`;
+      link.style.display = 'none';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function restoreScoreBoardBackup(file) {
+      const replacingExistingHistory = historyRecords.length > 0;
+      if (replacingExistingHistory && !pendingClearConfirmation) {
+        alert('履歴表が空の時だけRestoreできます。先に全消去してください。');
+        return;
+      }
+      let backup;
+      try { backup = JSON.parse(await file.text()); }
+      catch (_) { alert('Backupファイルを読み込めませんでした。'); return; }
+      if (!isValidScoreBoardBackup(backup)) {
+        alert('Score Board用のBackupファイルではないか、データ形式が正しくありません。');
+        return;
+      }
+      const confirmation = replacingExistingHistory
+        ? 'Backupの履歴で現在の履歴を置き換えます。着矢点や入力途中の盤面は変更しません。よろしいですか？'
+        : 'Backupファイルのスコア履歴を復元します。現在の着矢点や入力途中の盤面は変更しません。よろしいですか？';
+      if (!confirm(confirmation)) return;
+
+      const previousHistory = historyRecords;
+      historyRecords = backup.historyRecords;
+      if (!persistHistory()) {
+        historyRecords = previousHistory;
+        return;
+      }
+
+      deletedHistoryBackup = replacingExistingHistory ? previousHistory : null;
+      pendingClearConfirmation = false;
+      selectedHistoryId = null;
+      renderHistory();
+      alert('スコア履歴を復元しました。現在の盤面はそのままです。');
+    }
+
     function showHistory() {
       shotEditUndoSnapshot = null;
       markCurrentRoundComplete();
@@ -608,7 +778,11 @@
 
     function clearAllHistory() {
       if (!historyRecords.length) return;
-      if (!confirm('履歴表の全スコアを消去します。よろしいですか？')) return;
+      if (!pendingClearConfirmation) {
+        pendingClearConfirmation = true;
+        renderHistory();
+        return;
+      }
       const backup = JSON.parse(JSON.stringify(historyRecords));
       const previousRecords = historyRecords;
       historyRecords = [];
@@ -617,11 +791,17 @@
         return;
       }
       deletedHistoryBackup = backup;
+      pendingClearConfirmation = false;
       selectedHistoryId = null;
       renderHistory();
     }
 
     function undoClearHistory() {
+      if (pendingClearConfirmation) {
+        pendingClearConfirmation = false;
+        renderHistory();
+        return;
+      }
       if (deletedHistoryBackup === null) return;
       const emptyRecords = historyRecords;
       historyRecords = deletedHistoryBackup;
@@ -1580,6 +1760,13 @@
     historyBackButton.addEventListener('click', showBoard);
     historyUpdateButton.addEventListener('click', loadSelectedHistory);
     historyCsvButton.addEventListener('click', exportHistoryCsv);
+    historyBackupButton.addEventListener('click', exportScoreBoardBackup);
+    historyRestoreButton.addEventListener('click', () => historyRestoreFile.click());
+    historyRestoreFile.addEventListener('change', async () => {
+      const file = historyRestoreFile.files && historyRestoreFile.files[0];
+      if (file) await restoreScoreBoardBackup(file);
+      historyRestoreFile.value = '';
+    });
     historyClearAllButton.addEventListener('click', clearAllHistory);
     historyUndoClearButton.addEventListener('click', undoClearHistory);
     historyDeleteButton.addEventListener('click', () => {
