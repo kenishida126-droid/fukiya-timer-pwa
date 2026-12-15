@@ -78,8 +78,15 @@
     #history-clear-all.confirming { background:#c62828; color:#fff; border-color:#8e0000; }
     #history-undo-clear { background:#fff; color:#c62828; border:2px solid #c62828; }
     #history-csv { background:#16745b; color:#fff; }
-    #history-backup { background:#579bd2; color:#fff; }
+    #history-backup { background:#579bd2; color:#fff; white-space:pre-line; line-height:1.05; }
     #history-restore { background:#16745b; color:#fff; }
+    .backup-choice-dialog { position:fixed; z-index:2000; inset:0; display:grid; place-items:center; padding:20px; background:#0009; }
+    .backup-choice-dialog[hidden] { display:none; }
+    .backup-choice-panel { width:min(460px,100%); padding:22px 20px; border:3px solid #579bd2; border-radius:14px; background:#fff; box-shadow:0 8px 30px #0007; }
+    .backup-choice-title { margin:0 0 18px; text-align:center; font-size:26px; }
+    .backup-choice-actions { display:grid; grid-template-columns:1fr; gap:12px; }
+    .backup-choice-actions button { min-height:54px; border:2px solid #16745b; border-radius:9px; background:#16745b; color:#fff; font-size:23px; font-weight:800; }
+    .backup-choice-actions #backup-choice-cancel { border-color:#777; background:#eee; color:#222; }
     .history-heading { position:relative; height:30px; margin:4px 0 3px; }
     .history-title { text-align:left; margin:0; font-size:24px; line-height:30px; }
     .history-overall-average { position:absolute; left:245px; bottom:0; color:#e32636; font-size:24px; line-height:30px; font-weight:800; white-space:nowrap; }
@@ -269,10 +276,20 @@
       <button id="history-undo-clear" type="button" hidden>消去取消</button>
       <button id="history-restore" type="button" hidden>Restore</button>
       <button id="history-csv" type="button" disabled>CSV出力</button>
-      <button id="history-backup" type="button" hidden>Backup</button>
+      <button id="history-backup" type="button" hidden>Backup<br>/ Merge</button>
     </div>
     <input id="history-restore-file" type="file" accept="application/json,.json" hidden>
   </section>
+  <div id="backup-choice-dialog" class="backup-choice-dialog" hidden>
+    <div class="backup-choice-panel" role="dialog" aria-modal="true" aria-labelledby="backup-choice-title">
+      <h2 id="backup-choice-title" class="backup-choice-title">Backup / Merge</h2>
+      <div class="backup-choice-actions">
+        <button id="backup-choice-save" type="button">Backupを保存</button>
+        <button id="backup-choice-merge" type="button">Mergeで追加</button>
+        <button id="backup-choice-cancel" type="button">キャンセル</button>
+      </div>
+    </div>
+  </div>
   <div id="note-dialog" class="note-dialog" hidden>
     <div class="note-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="note-dialog-title">
       <h2 id="note-dialog-title" class="note-dialog-title">Note:</h2>
@@ -286,9 +303,12 @@
   </div>
   <div id="backup-warning-dialog" class="backup-warning-dialog" hidden>
     <div class="backup-warning-panel" role="dialog" aria-modal="true" aria-labelledby="backup-warning-message">
-      <p id="backup-warning-message" class="backup-warning-message">操作ミス等で<span class="backup-warning-highlight">スコア履歴表</span>が消失した時のために<br>こまめな Backup を実施願います！</p>
+      <p id="backup-warning-message" class="backup-warning-message">
+       操作ミス等で<span class="backup-warning-highlight">スコア履歴表</span>が消失したときのために<br>
+       こまめな『<span class="backup-warning-highlight">Backup</span>』を実施願います！！
+      </p>
       <div class="backup-warning-actions">
-        <button id="backup-warning-cancel" type="button">キャンセル</button>
+        <button id="backup-warning-cancel" type="button">Cancel</button>
         <button id="backup-warning-ok" type="button">ＯＫ</button>
       </div>
     </div>
@@ -315,6 +335,10 @@
     const historyBackupButton = document.querySelector('#history-backup');
     const historyRestoreButton = document.querySelector('#history-restore');
     const historyRestoreFile = document.querySelector('#history-restore-file');
+    const backupChoiceDialog = document.querySelector('#backup-choice-dialog');
+    const backupChoiceSave = document.querySelector('#backup-choice-save');
+    const backupChoiceMerge = document.querySelector('#backup-choice-merge');
+    const backupChoiceCancel = document.querySelector('#backup-choice-cancel');
     const historyClearAllButton = document.querySelector('#history-clear-all');
     const historyUndoClearButton = document.querySelector('#history-undo-clear');
     const scoreSource = document.querySelector('#score-source');
@@ -359,6 +383,7 @@
     let historyRecords = loadHistory();
     let deletedHistoryBackup = null;
     let pendingClearConfirmation = false;
+    let backupImportMode = 'restore';
     let currentDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
     syncDistanceControl();
     let selectedHistoryId = null;
@@ -767,6 +792,68 @@
       selectedHistoryId = null;
       renderHistory();
       alert('スコア履歴を復元しました。現在の盤面はそのままです。');
+    }
+
+    function historyDateSortValue(record) {
+      const match = /^(\d{2})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(String(record.date || ''));
+      if (!match) return Number.MAX_SAFE_INTEGER;
+      const [, year, month, day, hour, minute] = match;
+      const date = new Date(Number(`20${year}`), Number(month) - 1, Number(day), Number(hour), Number(minute));
+      if (date.getFullYear() !== Number(`20${year}`) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day) || date.getHours() !== Number(hour) || date.getMinutes() !== Number(minute)) return Number.MAX_SAFE_INTEGER;
+      return date.getTime();
+    }
+
+    async function mergeScoreBoardBackup(file) {
+      let backup;
+      try { backup = JSON.parse(await file.text()); }
+      catch (_) { alert('Backupファイルを読み込めませんでした。'); return; }
+      if (!isValidScoreBoardBackup(backup)) {
+        alert('Score Board用のBackupファイルではないか、データ形式が正しくありません。');
+        return;
+      }
+
+      const mergedById = new Map();
+      historyRecords.forEach((record, index) => mergedById.set(record.id, {record:JSON.parse(JSON.stringify(record)), order:index}));
+      let nextOrder = historyRecords.length;
+      let added = 0;
+      let updated = 0;
+      let unchanged = 0;
+      backup.historyRecords.forEach(incoming => {
+        const existing = mergedById.get(incoming.id);
+        if (!existing) {
+          mergedById.set(incoming.id, {record:JSON.parse(JSON.stringify(incoming)), order:nextOrder++});
+          added += 1;
+        } else if (JSON.stringify(existing.record) !== JSON.stringify(incoming)) {
+          mergedById.set(incoming.id, {record:JSON.parse(JSON.stringify(incoming)), order:existing.order});
+          updated += 1;
+        } else {
+          unchanged += 1;
+        }
+      });
+
+      const merged = Array.from(mergedById.values()).sort((a, b) => historyDateSortValue(a.record) - historyDateSortValue(b.record) || a.order - b.order).map(item => item.record);
+      if (!confirm(`Mergeします。新規追加 ${added}件、更新 ${updated}件、重複のため変更なし ${unchanged}件です。よろしいですか？`)) return;
+
+      const previousHistory = historyRecords;
+      historyRecords = merged;
+      if (!persistHistory()) {
+        historyRecords = previousHistory;
+        return;
+      }
+      deletedHistoryBackup = null;
+      pendingClearConfirmation = false;
+      selectedHistoryId = null;
+      renderHistory();
+      alert(`Mergeしました。新規追加 ${added}件、更新 ${updated}件、重複のため変更なし ${unchanged}件です。`);
+    }
+
+    function openBackupChoice() {
+      backupChoiceDialog.hidden = false;
+      backupChoiceSave.focus();
+    }
+
+    function closeBackupChoice() {
+      backupChoiceDialog.hidden = true;
     }
 
     function showHistory() {
@@ -1777,12 +1864,34 @@
     historyBackButton.addEventListener('click', showBoard);
     historyUpdateButton.addEventListener('click', loadSelectedHistory);
     historyCsvButton.addEventListener('click', exportHistoryCsv);
-    historyBackupButton.addEventListener('click', exportScoreBoardBackup);
-    historyRestoreButton.addEventListener('click', () => historyRestoreFile.click());
+    historyBackupButton.addEventListener('click', openBackupChoice);
+    backupChoiceSave.addEventListener('click', () => {
+      closeBackupChoice();
+      exportScoreBoardBackup();
+    });
+    backupChoiceMerge.addEventListener('click', () => {
+      closeBackupChoice();
+      backupImportMode = 'merge';
+      historyRestoreFile.click();
+    });
+    backupChoiceCancel.addEventListener('click', closeBackupChoice);
+    backupChoiceDialog.addEventListener('click', event => {
+      if (event.target === backupChoiceDialog) closeBackupChoice();
+    });
+    historyRestoreButton.addEventListener('click', () => {
+      backupImportMode = 'restore';
+      historyRestoreFile.click();
+    });
     historyRestoreFile.addEventListener('change', async () => {
       const file = historyRestoreFile.files && historyRestoreFile.files[0];
-      if (file) await restoreScoreBoardBackup(file);
+      if (file) {
+        if (backupImportMode === 'merge') await mergeScoreBoardBackup(file);
+        else await restoreScoreBoardBackup(file);
+      }
       historyRestoreFile.value = '';
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !backupChoiceDialog.hidden) closeBackupChoice();
     });
     historyClearAllButton.addEventListener('click', clearAllHistory);
     historyUndoClearButton.addEventListener('click', undoClearHistory);
