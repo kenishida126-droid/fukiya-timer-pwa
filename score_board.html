@@ -1916,8 +1916,36 @@
       const warningCancel = document.querySelector('#backup-warning-cancel');
       let leaveConfirmationInProgress = false;
       let warningDecision = null;
+      // 同じタブの間は、確認ダイアログを一度だけ表示する。
+      const backupWarningStorageKey = 'scoreBoardBackupWarningShown';
+      let backupWarningShown = false;
+
+      function isBackupWarningShown(){
+        try {
+          return sessionStorage.getItem(backupWarningStorageKey) === 'true';
+        } catch (_) {
+          return backupWarningShown;
+        }
+      }
+      function markBackupWarningShown(){
+        backupWarningShown = true;
+        try {
+          sessionStorage.setItem(backupWarningStorageKey, 'true');
+        } catch (_) {}
+      }
+      function runLeaveConfirmation(onConfirm, onCancel){
+        if (isBackupWarningShown()) {
+          onConfirm();
+          return;
+        }
+        openWarningDialog(function(){
+          onConfirm();
+        }, onCancel);
+      }
 
       function openWarningDialog(onConfirm, onCancel){
+        // 警告を表示した時点で、OK/Cancelに関係なく表示済みとして記録する。
+        markBackupWarningShown();
         warningDecision = {onConfirm, onCancel};
         warningDialog.hidden = false;
         warningOk.focus();
@@ -1942,7 +1970,7 @@
       try { history.pushState({scoreBoardBackupGuard:true}, '', location.href); } catch (_) {}
       window.addEventListener('popstate', function(){
         if (leaveConfirmationInProgress) return;
-        openWarningDialog(function(){
+        runLeaveConfirmation(function(){
           leaveConfirmationInProgress = true;
           history.back();
         }, function(){
@@ -1955,7 +1983,7 @@
         event.preventDefault();
         let cameFromCircleTimer = false;
         try { cameFromCircleTimer = Boolean(sessionStorage.getItem('scoreBoardReturnToCircleTimer')); } catch (_) {}
-        openWarningDialog(function(){
+        runLeaveConfirmation(function(){
           try { sessionStorage.removeItem('scoreBoardReturnToCircleTimer'); } catch (_) {}
           leaveConfirmationInProgress = true;
           if (cameFromCircleTimer && history.length > 2) history.go(-2);
