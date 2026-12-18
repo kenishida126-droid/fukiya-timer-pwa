@@ -34,7 +34,8 @@
     .round-color-dot { width:1.3em; height:1.3em; border:3px solid currentColor; border-radius:50%; flex:none; }
     .score-meta-row { position:absolute; z-index:10; top:calc(-1em - 4px); left:10px; right:10px; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
     .score-source { margin:0; color:#c62828; font-size:20px; font-weight:700; line-height:1; text-align:left; white-space:nowrap; }
-    .distance-picker { position:relative; flex:none; transform:translateY(-15px); }
+    .score-meta-controls { display:flex; align-items:center; gap:30px; flex:none; transform:translateY(-15px); }
+    .distance-picker { position:relative; flex:none; }
     .distance-button { position:relative; width:68px; height:30px; padding:2px 14px 2px 8px; border:1.5px solid #c62828; border-radius:999px; background:#ffeb3b; color:#c62828; font-size:20px; line-height:1; text-align:center; }
     .distance-button::after { content:"▾"; position:absolute; right:7px; top:50%; transform:translateY(-52%); font-size:10px; }
     .distance-menu { position:absolute; z-index:20; top:calc(100% + 5px); right:0; width:96px; padding:4px; border:1px solid #9da9a5; border-radius:8px; background:#fff; box-shadow:0 4px 12px #0003; }
@@ -45,10 +46,12 @@
     .target-wrap { width:calc(100vw - 8px); margin:0 calc(50% - 50vw + 4px); }
     #target { display:block; width:100%; height:auto; cursor:crosshair; user-select:none; touch-action:pan-x pan-y pinch-zoom; }
     #target .shot-mark, #target .shot-mark * { touch-action:none; }
-    .mark-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:8px auto 0; font-size:clamp(12px, 3.6vw, 16px); }
-    .legend-item { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+    .mark-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 10px; width:100%; box-sizing:border-box; margin:8px auto 0; font-size:clamp(12px, 3.6vw, 16px); }
+    .legend-item { display:flex; align-items:center; gap:2px; white-space:nowrap; flex:none; }
     .legend-symbol { width:1.3em; height:1.3em; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid #111; border-radius:50%; flex:none; font-weight:900; line-height:1; }
     .legend-single { background:#25e2ef; color:#111; }
+    .marker-size-toggle { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; min-width:30px; padding:0; border:1.5px solid #111; border-radius:50%; background:#25e2ef; color:#111; font-size:18px; font-weight:900; line-height:1; flex:none; }
+    .marker-size-toggle:focus-visible { outline:2px solid #c62828; outline-offset:2px; }
     .legend-double { background:#ffeb3b; color:#c62828; }
     .legend-triple { background:#00ff00; color:#c62828; }
     .w-score { color:#c62828; font-weight:900; }
@@ -171,7 +174,7 @@
 <body>
   <main>
     <header>
-      <div class="credit">ver.2.0　by Ken.Ishida</div>
+      <div class="credit">ver.2.1　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -210,7 +213,9 @@
         <button id="browse-button" class="browse-button" type="button" aria-pressed="false">閲覧</button>
         <div class="score-meta-row">
           <span id="score-source" class="score-source">New Score</span>
-          <div class="distance-picker">
+          <div class="score-meta-controls">
+            <button id="marker-size-toggle" class="marker-size-toggle" type="button" aria-label="着矢点サイズ L" title="着矢点サイズ切替">L</button>
+            <div class="distance-picker">
             <button id="distance-button" class="distance-button" type="button" aria-label="吹矢距離" aria-haspopup="listbox" aria-expanded="false">10m</button>
             <div id="distance-menu" class="distance-menu" role="listbox" aria-label="吹矢距離" hidden>
               <button class="distance-option" type="button" role="option" data-distance="10m">10m</button>
@@ -218,6 +223,7 @@
               <button class="distance-option" type="button" role="option" data-distance="8m">8m</button>
               <button class="distance-option" type="button" role="option" data-distance="7m">7m</button>
               <button class="distance-option" type="button" role="option" data-distance="6m">6m</button>
+            </div>
             </div>
           </div>
         </div>
@@ -348,6 +354,7 @@
     const analysisButton = document.querySelector('#analysis-button');
     const browseButton = document.querySelector('#browse-button');
     const roundAnalysisLegend = document.querySelector('#round-analysis-legend');
+    const markerSizeToggle = document.querySelector('#marker-size-toggle');
     const ROUND_COLORS = ['#0057ff', '#9c27b0', '#ff6d00', '#ff1493', '#8d6e63', '#26a69a'];
     const roundLabel = document.querySelector('#round-label');
     const viewModeLabel = document.querySelector('#view-mode-label');
@@ -368,6 +375,7 @@
     let noteEditingHistoryId = null;
     let analysisMode = false;
     let browsingMode = false;
+    let markerSize = 'L';
     let shotEditUndoSnapshot = null;
     let completedRounds = new Set();
     let analysisOriginState = null;
@@ -497,6 +505,7 @@
           gameNote,
           gameNoteColor,
           currentDistance,
+          markerSize,
           editingHistoryId,
           nextShotId,
           nextClusterId
@@ -509,7 +518,7 @@
         const state = JSON.parse(localStorage.getItem(BOARD_STATE_KEY) || 'null');
         if (!state || !Array.isArray(state.rounds) || state.rounds.length !== 6) return;
         state.rounds.forEach((savedRound, index) => {
-          if (Array.isArray(savedRound)) rounds[index].splice(0, rounds[index].length, ...savedRound.map(shot => ({...shot})));
+          if (Array.isArray(savedRound)) rounds[index].splice(0, rounds[index].length, ...savedRound.map(normalizeShotToL));
         });
         currentRound = Math.max(0, Math.min(5, Number(state.currentRound) || 0));
         shots = rounds[currentRound];
@@ -519,7 +528,9 @@
         gameNote = typeof state.gameNote === 'string' ? state.gameNote : '';
         gameNoteColor = ['#111111', '#e32636', '#0000ff'].includes(state.gameNoteColor) ? state.gameNoteColor : '#111111';
         currentDistance = ['10m', '9m', '8m', '7m', '6m'].includes(state.currentDistance) ? state.currentDistance : (historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m');
+        markerSize = state.markerSize === 'S' ? 'S' : 'L';
         syncDistanceControl();
+        syncMarkerSizeControl();
         editingHistoryId = state.editingHistoryId || null;
         nextShotId = Math.max(Number(state.nextShotId) || 1, ...rounds.flat().map(shot => (Number(shot.shotId) || 0) + 1));
         nextClusterId = Math.max(Number(state.nextClusterId) || 1, ...rounds.flat().map(shot => (Number(shot.clusterId) || 0) + 1));
@@ -965,7 +976,7 @@
     }
 
     function restoreBoardSnapshot(snapshot) {
-      snapshot.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
+      snapshot.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(normalizeShotToL)));
       currentRound = snapshot.currentRound;
       shots = rounds[currentRound];
       gameNote = snapshot.gameNote || '';
@@ -992,8 +1003,9 @@
       }
     }
 
-    function applyHistoryGame(record) {
-      record.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(shot => ({...shot}))));
+    function applyHistoryGame(record, resetMarkerSize = false) {
+      // 履歴データは常に○L座標。読み込んだ座標を現行ボードの基準座標にする。
+      record.rounds.forEach((round, index) => rounds[index].splice(0, rounds[index].length, ...round.map(normalizeShotToL)));
       completedRounds = new Set(rounds.map((round, index) => round.length === 5 ? index : -1).filter(index => index >= 0));
       gameNote = typeof record.note === 'string' ? record.note : '';
       gameNoteColor = ['#111111', '#e32636', '#0000ff'].includes(record.noteColor) ? record.noteColor : '#111111';
@@ -1003,6 +1015,10 @@
       nextShotId = Math.max(0, ...rounds.flat().map(shot => Number(shot.shotId) || 0)) + 1;
       nextClusterId = Math.max(0, ...rounds.flat().map(shot => Number(shot.clusterId) || 0)) + 1;
       editingHistoryId = record.id;
+      if (resetMarkerSize) {
+        markerSize = 'L';
+        syncMarkerSizeControl();
+      }
       syncDistanceControl();
       updateScoreSource();
       updateSaveButtonLabel();
@@ -1084,7 +1100,7 @@
         alert('着矢点が記録されていません。');
         return false;
       }
-      const savedRounds = rounds.map(round => round.map(shot => ({...shot})));
+      const savedRounds = normalizeRoundsToL(rounds);
       if (editingHistoryId) {
         const index = historyRecords.findIndex(record => record.id === editingHistoryId);
         if (index >= 0) {
@@ -1121,7 +1137,7 @@
       browsingMode = false;
       analysisButton.setAttribute('aria-pressed', 'false');
       browseButton.setAttribute('aria-pressed', 'false');
-      applyHistoryGame(record);
+      applyHistoryGame(record, true);
       if (!isFullGame(record.rounds)) {
         const lastRecordedRound = record.rounds.reduce((lastIndex, round, index) => round.length > 0 ? index : lastIndex, -1);
         currentRound = Math.max(0, lastRecordedRound);
@@ -1170,9 +1186,89 @@
       return { x: Math.max(4, Math.min(256, point.x)), y: Math.max(4, Math.min(256, point.y)) };
     }
 
+    function syncMarkerSizeControl() {
+      markerSizeToggle.textContent = markerSize;
+      markerSizeToggle.setAttribute('aria-label', `着矢点サイズ ${markerSize}`);
+      markerSizeToggle.title = `着矢点サイズ：${markerSize}（tapで切替）`;
+      markerSizeToggle.style.width = '30px';
+      markerSizeToggle.style.height = '30px';
+    }
+
+    function markerRadius(size) {
+      return size === 'S' ? 6.5 : 8.7;
+    }
+
+    // 同一得点領域の中央10mmは座標を変更せず、それ以外はL/Sのサイズ差に応じて補正する。
+    // 各得点領域の幅は30mmなので、中央10mm以外＝得点境界から10mm以内を補正対象とする。
+    function adjustMarkerCenter(x, y, fromRadius, toRadius) {
+      const dx = x - 130;
+      const dy = y - 130;
+      const distance = Math.hypot(dx, dy);
+      if (distance === 0 || fromRadius === toRadius) return {x, y};
+
+      const boundaries = [30, 60, 90, 120];
+      let boundary = null;
+      let nearestGap = Infinity;
+      boundaries.forEach(value => {
+        const gap = Math.abs(distance - value);
+        if (gap < nearestGap) {
+          nearestGap = gap;
+          boundary = value;
+        }
+      });
+
+      // 得点境界から10mmを超えて離れた位置（領域中央の10mm）だけ、L/S共通の座標を使う。
+      if (nearestGap > 10) return {x, y};
+
+      // 境界の内側では外側の円弧、外側では内側の円弧を固定する。
+      const newDistance = boundary > distance
+        ? distance + fromRadius - toRadius
+        : distance + toRadius - fromRadius;
+      const scale = Math.max(0, newDistance) / distance;
+      return {x:130 + dx * scale, y:130 + dy * scale};
+    }
+
+    // 保存座標は常に○L基準。旧Ver.2.1の○S座標は○L座標へ一度だけ変換する。
+    function normalizeShotToL(shot) {
+      const normalized = {...shot};
+      if (normalized.markerSize === 'S') {
+        // 旧Ver.2.1ではx/yが記録時サイズの座標だったため、S座標を保持してL座標へ変換。
+        normalized.sx = normalized.x;
+        normalized.sy = normalized.y;
+        const position = adjustMarkerCenter(normalized.x, normalized.y, markerRadius('S'), markerRadius('L'));
+        normalized.x = position.x;
+        normalized.y = position.y;
+      }
+      delete normalized.markerSize;
+      return normalized;
+    }
+
+    function normalizeRoundsToL(savedRounds) {
+      return savedRounds.map(round => round.map(shot => {
+        const normalized = normalizeShotToL(shot);
+        delete normalized.sx;
+        delete normalized.sy;
+        return normalized;
+      }));
+    }
+
+    // 既存の履歴も読み込み時に○L基準へ統一する（旧Ver.2.0は変換不要）。
+    historyRecords = historyRecords.map(record => ({...record, rounds:normalizeRoundsToL(record.rounds)}));
+
+    // ○S座標は画面表示用にのみ生成し、基準となる○L座標は変更しない。
+    function displayShotPosition(shot) {
+      if (markerSize !== 'S') return {x:shot.x, y:shot.y};
+      if (!Number.isFinite(shot.sx) || !Number.isFinite(shot.sy)) {
+        const position = adjustMarkerCenter(shot.x, shot.y, markerRadius('L'), markerRadius('S'));
+        shot.sx = position.x;
+        shot.sy = position.y;
+      }
+      return {x:shot.sx, y:shot.sy};
+    }
+
     function scoreShot(shot) {
       const distance = Math.hypot(shot.x - 130, shot.y - 130);
-      const traceRadius = 8.7;
+      const traceRadius = markerRadius('L');
       if (distance <= 30 + traceRadius) return 7;
       if (distance <= 60 + traceRadius) return 5;
       if (distance <= 90 + traceRadius) return 3;
@@ -1298,7 +1394,9 @@
     function addStandaloneShot(point) {
       if (!canAddShot()) return;
       const shotId = nextShotId++;
-      shots.push({...clampShot(point), shotId, clusterId: nextClusterId++, motherId:shotId});
+      const displayPoint = clampShot(point);
+      const basePoint = markerSize === 'S' ? adjustMarkerCenter(displayPoint.x, displayPoint.y, markerRadius('S'), markerRadius('L')) : displayPoint;
+      shots.push({...basePoint, ...(markerSize === 'S' ? {sx:displayPoint.x, sy:displayPoint.y} : {}), shotId, clusterId: nextClusterId++, motherId:shotId});
       playSound('tap');
       draw();
     }
@@ -1306,15 +1404,28 @@
     function addWArrow(index) {
       if (!canAddShot() || !shots[index]) return;
       const mother = shots[index];
-      shots.push({x:mother.x, y:mother.y, shotId:nextShotId++, clusterId:mother.clusterId, motherId:mother.motherId});
+      shots.push({x:mother.x, y:mother.y, ...(Number.isFinite(mother.sx) && Number.isFinite(mother.sy) ? {sx:mother.sx, sy:mother.sy} : {}), shotId:nextShotId++, clusterId:mother.clusterId, motherId:mother.motherId});
       playSound('w');
       draw();
     }
 
     function moveShotCluster(clusterId, point) {
-      const position = clampShot(point);
+      const displayPosition = clampShot(point);
+      const basePosition = markerSize === 'S'
+        ? adjustMarkerCenter(displayPosition.x, displayPosition.y, markerRadius('S'), markerRadius('L'))
+        : displayPosition;
       shots.forEach(shot => {
-        if (shot.clusterId === clusterId) { shot.x = position.x; shot.y = position.y; }
+        if (shot.clusterId === clusterId) {
+          shot.x = basePosition.x;
+          shot.y = basePosition.y;
+          if (markerSize === 'S') {
+            shot.sx = displayPosition.x;
+            shot.sy = displayPosition.y;
+          } else {
+            delete shot.sx;
+            delete shot.sy;
+          }
+        }
       });
     }
 
@@ -1322,7 +1433,7 @@
       return shots.reduce((count, shot) => count + (shot.clusterId === clusterId ? 1 : 0), 0);
     }
 
-    function markerOverlapRatio(distance, radius = 8.7) {
+    function markerOverlapRatio(distance, radius = markerRadius(markerSize)) {
       if (distance >= radius * 2) return 0;
       const offset = distance / (radius * 2);
       return (2 * Math.acos(offset) - 2 * offset * Math.sqrt(1 - offset * offset)) / Math.PI;
@@ -1354,8 +1465,16 @@
       if (!target) return false;
       shots.forEach(shot => {
         if (shot.clusterId === sourceClusterId) {
-          shot.x = target.x;
-          shot.y = target.y;
+          // L座標は常に移動先の基準座標。S表示中は表示座標も移動先に合わせる。
+          shot.x = target.rawX;
+          shot.y = target.rawY;
+          if (markerSize === 'S') {
+            shot.sx = target.x;
+            shot.sy = target.y;
+          } else {
+            delete shot.sx;
+            delete shot.sy;
+          }
           shot.clusterId = target.id;
           shot.motherId = target.motherId;
         }
@@ -1370,7 +1489,8 @@
         const displayNumber = Number.isInteger(shot.analysisNumber) ? shot.analysisNumber : index + 1;
         let cluster = clusters.get(shot.clusterId);
         if (!cluster) {
-          cluster = {id:shot.clusterId, x:shot.x, y:shot.y, motherId:shot.motherId, count:0, lastIndex:index, roundIndex, displayNumber};
+          const position = displayShotPosition(shot);
+          cluster = {id:shot.clusterId, x:position.x, y:position.y, rawX:shot.x, rawY:shot.y, motherId:shot.motherId, count:0, lastIndex:index, roundIndex, displayNumber};
           clusters.set(shot.clusterId, cluster);
         }
         cluster.count += 1;
@@ -1468,6 +1588,7 @@
 
     function draw(updateScore = true) {
       syncNoteDisplay();
+      syncMarkerSizeControl();
       const labelFontSize = 20 * 260 / svg.getBoundingClientRect().width;
       roundLabel.setAttribute('font-size', String(analysisMode ? labelFontSize : 15));
       viewModeLabel.setAttribute('font-size', String(labelFontSize));
@@ -1493,10 +1614,13 @@
         hitArea.setAttribute('cx', cluster.x); hitArea.setAttribute('cy', cluster.y); hitArea.setAttribute('r', '18');
         hitArea.setAttribute('fill', 'transparent'); hitArea.setAttribute('pointer-events', 'all');
         const circle = g.children[1];
-        circle.setAttribute('cx', cluster.x); circle.setAttribute('cy', cluster.y); circle.setAttribute('r', '8');
+        const markerStrokeWidth = analysisMode ? 2.4 : 1.4;
+        const markerOuterRadius = markerRadius(markerSize);
+        circle.setAttribute('cx', cluster.x); circle.setAttribute('cy', cluster.y);
+        circle.setAttribute('r', String(markerOuterRadius - markerStrokeWidth / 2));
         const markerFill = cluster.count === 1 ? '#25e2ef' : cluster.count === 2 ? '#ffeb3b' : '#00ff00';
         const markerText = cluster.count === 1 ? '#111' : '#c62828';
-        circle.setAttribute('fill', markerFill); circle.setAttribute('stroke', analysisMode ? ROUND_COLORS[cluster.roundIndex] : '#111'); circle.setAttribute('stroke-width', analysisMode ? '2.4' : '1.4'); circle.setAttribute('filter', 'url(#shot-shadow)');
+        circle.setAttribute('fill', markerFill); circle.setAttribute('stroke', analysisMode ? ROUND_COLORS[cluster.roundIndex] : '#111'); circle.setAttribute('stroke-width', String(markerStrokeWidth)); circle.setAttribute('filter', 'url(#shot-shadow)');
         const text = g.children[2];
         text.setAttribute('x', cluster.x); text.setAttribute('y', cluster.y + 3);
         text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '8'); text.setAttribute('font-weight', '900'); text.setAttribute('fill', markerText);
@@ -1541,7 +1665,8 @@
       let nearest = -1;
       let nearestDistance = 18;
       shots.forEach((shot, index) => {
-        const distance = Math.hypot(shot.x - point.x, shot.y - point.y);
+        const position = displayShotPosition(shot);
+        const distance = Math.hypot(position.x - point.x, position.y - point.y);
         if (distance < nearestDistance) { nearest = index; nearestDistance = distance; }
       });
       if (nearest >= 0) {
@@ -1648,7 +1773,8 @@
       let nearest = -1;
       let nearestDistance = 18;
       shots.forEach((shot, index) => {
-        const distance = Math.hypot(shot.x - point.x, shot.y - point.y);
+        const position = displayShotPosition(shot);
+        const distance = Math.hypot(position.x - point.x, position.y - point.y);
         if (distance < nearestDistance) { nearest = index; nearestDistance = distance; }
       });
       touchDragIndex = nearest;
@@ -1904,6 +2030,13 @@
       persistHistory();
       renderHistory();
     });
+    markerSizeToggle.addEventListener('click', () => {
+      markerSize = markerSize === 'L' ? 'S' : 'L';
+      if (markerSize === 'S') rounds.forEach(round => round.forEach(shot => displayShotPosition(shot)));
+      draw();
+      persistBoardState();
+    });
+    window.addEventListener('resize', syncMarkerSizeControl);
     restoreBoardState();
     updateScoreSource();
     draw();
