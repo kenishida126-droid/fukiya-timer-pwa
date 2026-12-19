@@ -34,7 +34,7 @@
     .round-color-dot { width:1.3em; height:1.3em; border:3px solid currentColor; border-radius:50%; flex:none; }
     .score-meta-row { position:absolute; z-index:10; top:calc(-1em - 4px); left:10px; right:10px; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
     .score-source { margin:0; color:#c62828; font-size:20px; font-weight:700; line-height:1; text-align:left; white-space:nowrap; }
-    .score-meta-controls { display:flex; align-items:center; gap:30px; flex:none; transform:translateY(-15px); }
+    .score-meta-controls { display:flex; align-items:center; gap:20px; flex:none; transform:translateY(-10px); }
     .distance-picker { position:relative; flex:none; }
     .distance-button { position:relative; width:68px; height:30px; padding:2px 14px 2px 8px; border:1.5px solid #c62828; border-radius:999px; background:#ffeb3b; color:#c62828; font-size:20px; line-height:1; text-align:center; }
     .distance-button::after { content:"▾"; position:absolute; right:7px; top:50%; transform:translateY(-52%); font-size:10px; }
@@ -1763,6 +1763,25 @@
     let touchMoved = false;
     let touchTapOnShot = false;
     let multiTouch = false;
+    let pendingTouchPoint = null;
+    let touchDragFrame = 0;
+
+    // タッチ移動イベントは最新座標だけ保持し、描画は画面更新周期に合わせて1回にまとめる。
+    function applyTouchDrag(touch) {
+      if (!touch || !Number.isInteger(touchDragIndex) || touchDragIndex < 0) return;
+      rememberCompletedRoundBeforeEdit();
+      const clusterId = shots[touchDragIndex].clusterId;
+      if (clusterSize(clusterId) > 1) touchDragIndex = splitNewestWArrow(clusterId).index;
+      moveShotCluster(shots[touchDragIndex].clusterId, targetPoint(touch));
+      draw(false);
+    }
+
+    function flushTouchDrag() {
+      if (touchDragFrame) cancelAnimationFrame(touchDragFrame);
+      touchDragFrame = 0;
+      if (pendingTouchPoint && touchMoved) applyTouchDrag(pendingTouchPoint);
+      pendingTouchPoint = null;
+    }
 
     svg.addEventListener('touchstart', event => {
       if (analysisMode || browsingMode) {
@@ -1784,6 +1803,9 @@
       }
       multiTouch = false;
       touchMoved = false;
+      pendingTouchPoint = null;
+      if (touchDragFrame) cancelAnimationFrame(touchDragFrame);
+      touchDragFrame = 0;
       const touch = event.touches[0];
       const point = targetPoint(touch);
       let nearest = -1;
@@ -1828,11 +1850,15 @@
       if (!Number.isInteger(touchDragIndex) || touchDragIndex < 0) return;
       if (!touchMoved) return;
       event.preventDefault();
-      rememberCompletedRoundBeforeEdit();
-      const clusterId = shots[touchDragIndex].clusterId;
-      if (clusterSize(clusterId) > 1) touchDragIndex = splitNewestWArrow(clusterId).index;
-      moveShotCluster(shots[touchDragIndex].clusterId, targetPoint(touch));
-      draw(false);
+      pendingTouchPoint = {clientX:touch.clientX, clientY:touch.clientY};
+      if (!touchDragFrame) {
+        touchDragFrame = requestAnimationFrame(() => {
+          touchDragFrame = 0;
+          const latest = pendingTouchPoint;
+          pendingTouchPoint = null;
+          if (latest) applyTouchDrag(latest);
+        });
+      }
     }, {passive:false});
 
     svg.addEventListener('touchend', event => {
@@ -1852,6 +1878,13 @@
         return;
       }
       const wasDragging = Number.isInteger(touchDragIndex) && touchDragIndex >= 0;
+      if (!multiTouch && wasDragging && touchMoved) {
+        const finalTouch = event.changedTouches[0];
+        if (finalTouch) pendingTouchPoint = {clientX:finalTouch.clientX, clientY:finalTouch.clientY};
+        flushTouchDrag();
+      } else {
+        flushTouchDrag();
+      }
       if (!multiTouch && touchStartPoint && touchDragIndex === -1 && !touchMoved && canAddShot()) {
         const touch = event.changedTouches[0];
         addStandaloneShot(targetPoint(touch));
@@ -1868,9 +1901,13 @@
       touchStartClient = null;
       touchDragIndex = null;
       touchTapOnShot = false;
+      pendingTouchPoint = null;
     }, {passive:true});
 
     svg.addEventListener('touchcancel', () => {
+      if (touchDragFrame) cancelAnimationFrame(touchDragFrame);
+      touchDragFrame = 0;
+      pendingTouchPoint = null;
       modeSwipeStart = null;
       touchStartPoint = null;
       touchStartClient = null;
