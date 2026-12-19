@@ -190,7 +190,14 @@
     <section class="card" aria-label="着矢記録">
       <div class="target-wrap">
         <svg id="target" viewBox="0 0 260 260" role="img" aria-label="25センチ角の白地を画面幅いっぱいに近く表示。中心から黒点1センチ、白地7点6センチ、赤地5点12センチ、白地3点18センチ、黒地1点24センチ。外側は緑地">
-          <defs><filter id="shot-shadow" x="-80%" y="-80%" width="260%" height="260%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#222" flood-opacity=".55"/></filter></defs>
+          <defs>
+            <filter id="shot-shadow" x="-80%" y="-80%" width="260%" height="260%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#222" flood-opacity=".55"/></filter>
+          <!-- 1点領域（黒地の環状部分）のみ白縁取りを表示。中心の黒点は対象外。 -->
+          <clipPath id="one-point-black-area" clipPathUnits="userSpaceOnUse">
+            <!-- 半径90～120の環状部分だけを対象にする（5点領域・中心黒点は含めない）。 -->
+            <path fill-rule="evenodd" d="M130 10 A120 120 0 1 1 130 250 A120 120 0 1 1 130 10 Z M130 40 A90 90 0 1 0 130 220 A90 90 0 1 0 130 40 Z"/>
+          </clipPath>
+          </defs>
           <rect x="0" y="0" width="260" height="260" fill="#16804d"/>
           <rect x="5" y="5" width="250" height="250" fill="#fff"/>
           <circle cx="130" cy="130" r="120" fill="#111"/>
@@ -1607,21 +1614,30 @@
         if (!g) {
           g = document.createElementNS(ns, 'g');
           g.setAttribute('class', 'shot-mark');
-          g.append(document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'text'));
+          g.append(document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'circle'), document.createElementNS(ns, 'text'));
           shotsGroup.append(g);
         }
         const hitArea = g.children[0];
         hitArea.setAttribute('cx', cluster.x); hitArea.setAttribute('cy', cluster.y); hitArea.setAttribute('r', '18');
         hitArea.setAttribute('fill', 'transparent'); hitArea.setAttribute('pointer-events', 'all');
-        const circle = g.children[1];
+        const halo = g.children[1];
+        const circle = g.children[2];
         const markerStrokeWidth = analysisMode ? 2.4 : 1.4;
         const markerOuterRadius = markerRadius(markerSize);
-        circle.setAttribute('cx', cluster.x); circle.setAttribute('cy', cluster.y);
-        circle.setAttribute('r', String(markerOuterRadius - markerStrokeWidth / 2));
+        [halo, circle].forEach(markerCircle => {
+          markerCircle.setAttribute('cx', cluster.x);
+          markerCircle.setAttribute('cy', cluster.y);
+          markerCircle.setAttribute('r', String(markerOuterRadius - markerStrokeWidth / 2));
+        });
+        // 白い縁取りは1点領域の黒地に重なる部分だけ表示し、黒線本体は全周そのまま残す。
+        halo.setAttribute('fill', 'none');
+        halo.setAttribute('stroke', '#fff');
+        halo.setAttribute('stroke-width', String(markerStrokeWidth + 1.2));
+        halo.setAttribute('clip-path', 'url(#one-point-black-area)');
         const markerFill = cluster.count === 1 ? '#25e2ef' : cluster.count === 2 ? '#ffeb3b' : '#00ff00';
         const markerText = cluster.count === 1 ? '#111' : '#c62828';
         circle.setAttribute('fill', markerFill); circle.setAttribute('stroke', analysisMode ? ROUND_COLORS[cluster.roundIndex] : '#111'); circle.setAttribute('stroke-width', String(markerStrokeWidth)); circle.setAttribute('filter', 'url(#shot-shadow)');
-        const text = g.children[2];
+        const text = g.children[3];
         text.setAttribute('x', cluster.x); text.setAttribute('y', cluster.y + 3);
         text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '8'); text.setAttribute('font-weight', '900'); text.setAttribute('fill', markerText);
         text.textContent = String(cluster.displayNumber);
@@ -1808,7 +1824,7 @@
         return;
       }
       const touch = event.touches[0];
-      if (touchStartClient && Math.hypot(touch.clientX - touchStartClient.x, touch.clientY - touchStartClient.y) > 8) touchMoved = true;
+      if (touchStartClient && Math.hypot(touch.clientX - touchStartClient.x, touch.clientY - touchStartClient.y) > 2) touchMoved = true;
       if (!Number.isInteger(touchDragIndex) || touchDragIndex < 0) return;
       if (!touchMoved) return;
       event.preventDefault();
