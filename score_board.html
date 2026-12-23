@@ -53,6 +53,10 @@
     .current-round-score .score-separator { display:inline-block; padding:0 .18em; }
     .current-round-score .score-total { display:inline-block; min-width:1.5em; text-align:center; color:#0000ff; font-weight:900; }
     .current-round-score .score-total.empty { color:#c8c8c8; }
+    .current-round-score.analysis-summary { gap:0; font-size:clamp(18px,6vw,30px); letter-spacing:.02em; color:#0000ff; }
+    .current-round-score.analysis-summary .analysis-round-total { display:inline-block; width:1.8em; text-align:center; color:#0000ff; font-weight:900; }
+    .current-round-score.analysis-summary .analysis-separator { display:inline-block; padding:0 .08em; color:#0000ff; font-weight:900; }
+    .current-round-score.analysis-summary .analysis-game-total { display:inline-block; min-width:2.5em; text-align:center; color:#0000ff; font-weight:900; }
     .mark-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 10px; width:100%; box-sizing:border-box; margin:8px auto 0; font-size:clamp(12px, 3.6vw, 16px); }
     .legend-item { display:flex; align-items:center; gap:2px; white-space:nowrap; flex:none; }
     .legend-symbol { width:1.3em; height:1.3em; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid #111; border-radius:50%; flex:none; font-weight:900; line-height:1; }
@@ -1535,22 +1539,35 @@
       currentRoundScore.replaceChildren();
 
       if (analysisMode) {
-        const gameTotal = rounds.reduce((gameSum, round) => {
-          return gameSum + round.reduce((roundSum, shot) => roundSum + scoreShot(shot), 0);
-        }, 0);
-        const totalNode = document.createElement('span');
-        totalNode.className = 'score-total';
-        totalNode.textContent = String(gameTotal);
-        const separator = document.createElement('span');
-        separator.className = 'score-separator';
-        separator.textContent = '/';
-        const gameLabel = document.createElement('span');
-        gameLabel.className = 'score-total';
-        gameLabel.textContent = 'Game';
-        currentRoundScore.append(totalNode, separator, gameLabel);
-        currentRoundScore.setAttribute('aria-label', 'Game合計点');
+        currentRoundScore.classList.add('analysis-summary');
+        const existingRoundTotals = rounds
+          .map((round, index) => ({index, total:round.reduce((sum, shot) => sum + scoreShot(shot), 0), hasShots:round.length > 0}))
+          .filter(round => round.hasShots);
+        let gameTotal = 0;
+        existingRoundTotals.forEach((round, index) => {
+          if (index) {
+            const separator = document.createElement('span');
+            separator.className = 'analysis-separator';
+            separator.textContent = '/';
+            currentRoundScore.append(separator);
+          }
+          const roundTotal = document.createElement('span');
+          roundTotal.className = 'analysis-round-total';
+          roundTotal.textContent = String(round.total);
+          currentRoundScore.append(roundTotal);
+          gameTotal += round.total;
+        });
+        const equals = document.createElement('span');
+        equals.className = 'analysis-separator';
+        equals.textContent = '=';
+        const gameTotalNode = document.createElement('span');
+        gameTotalNode.className = 'analysis-game-total';
+        gameTotalNode.textContent = String(gameTotal);
+        currentRoundScore.append(equals, gameTotalNode);
+        currentRoundScore.setAttribute('aria-label', `各Round合計 ${existingRoundTotals.map(round => round.total).join(' / ')}、Game合計 ${gameTotal}`);
         return;
       }
+      currentRoundScore.classList.remove('analysis-summary');
 
       currentRoundScore.setAttribute('aria-label', '現Roundの得点');
       let total = 0;
