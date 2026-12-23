@@ -1533,6 +1533,26 @@
 
     function drawCurrentRoundScore() {
       currentRoundScore.replaceChildren();
+
+      if (analysisMode) {
+        const gameTotal = rounds.reduce((gameSum, round) => {
+          return gameSum + round.reduce((roundSum, shot) => roundSum + scoreShot(shot), 0);
+        }, 0);
+        const totalNode = document.createElement('span');
+        totalNode.className = 'score-total';
+        totalNode.textContent = String(gameTotal);
+        const separator = document.createElement('span');
+        separator.className = 'score-separator';
+        separator.textContent = '/';
+        const gameLabel = document.createElement('span');
+        gameLabel.className = 'score-total';
+        gameLabel.textContent = 'Game';
+        currentRoundScore.append(totalNode, separator, gameLabel);
+        currentRoundScore.setAttribute('aria-label', 'Game合計点');
+        return;
+      }
+
+      currentRoundScore.setAttribute('aria-label', '現Roundの得点');
       let total = 0;
       for (let index = 0; index < 5; index++) {
         if (index) currentRoundScore.append(document.createTextNode(' '));
