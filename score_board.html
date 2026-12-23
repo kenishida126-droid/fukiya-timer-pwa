@@ -46,6 +46,13 @@
     .target-wrap { width:calc(100vw - 8px); margin:0 calc(50% - 50vw + 4px); }
     #target { display:block; width:100%; height:auto; cursor:crosshair; user-select:none; touch-action:pan-x pan-y pinch-zoom; }
     #target .shot-mark, #target .shot-mark * { touch-action:none; }
+     .current-round-score { display:flex; justify-content:center; align-items:baseline; gap:0; margin:0 auto; padding:0; font-size:clamp(18px,6vw,30px); line-height:1.15; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
+    .current-round-score .score-slot { display:inline-block; width:1.35em; text-align:center; color:var(--ink); font-weight:800; }
+    .current-round-score .score-slot.empty { color:#c8c8c8; }
+    .current-round-score .score-slot.w-score { color:#c62828; }
+    .current-round-score .score-separator { display:inline-block; padding:0 .18em; }
+    .current-round-score .score-total { display:inline-block; min-width:1.5em; text-align:center; color:#0000ff; font-weight:900; }
+    .current-round-score .score-total.empty { color:#c8c8c8; }
     .mark-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 10px; width:100%; box-sizing:border-box; margin:8px auto 0; font-size:clamp(12px, 3.6vw, 16px); }
     .legend-item { display:flex; align-items:center; gap:2px; white-space:nowrap; flex:none; }
     .legend-symbol { width:1.3em; height:1.3em; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid #111; border-radius:50%; flex:none; font-weight:900; line-height:1; }
@@ -134,7 +141,7 @@
     th:nth-child(2), td:nth-child(2) { width:38%; }
     th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { width:20%; }
     td:nth-child(2) { text-align:left; font-weight:800; letter-spacing:.06em; }
-    td:last-child { color:#438de2; font-weight:800; }
+    td:last-child { color:#0000ff; font-weight:800; }
     #score-rows tr { cursor:pointer; }
     #score-rows tr.locked { opacity:.42; cursor:not-allowed; }
     #score-rows tr.selected td { background:#fff2c9; }
@@ -174,7 +181,7 @@
 <body>
   <main>
     <header>
-      <div class="credit">ver.2.1　by Ken.Ishida</div>
+      <div class="credit">ver.2.2　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -235,6 +242,7 @@
           </div>
         </div>
       </div>
+      <div id="current-round-score" class="current-round-score" aria-label="現Roundの得点" aria-live="polite"></div>
       <div id="round-analysis-legend" class="round-analysis-legend" aria-label="Roundごとの着矢点色" hidden></div>
       <div class="mark-legend" aria-label="着矢記号の凡例">
         <span class="legend-item"><span class="legend-symbol legend-single">1</span>:単独矢</span>
@@ -367,6 +375,7 @@
     const viewModeLabel = document.querySelector('#view-mode-label');
     const cancelShotEditButton = document.querySelector('#cancel-shot-edit');
     const scoreRows = document.querySelector('#score-rows');
+    const currentRoundScore = document.querySelector('#current-round-score');
     const noteCell = document.querySelector('#note-cell');
     const noteSummary = document.querySelector('#note-summary');
     const noteDialog = document.querySelector('#note-dialog');
@@ -1522,6 +1531,38 @@
       });
     }
 
+    function drawCurrentRoundScore() {
+      currentRoundScore.replaceChildren();
+      let total = 0;
+      for (let index = 0; index < 5; index++) {
+        if (index) currentRoundScore.append(document.createTextNode(' '));
+        const slot = document.createElement('span');
+        slot.className = 'score-slot';
+        const shot = shots[index];
+        if (!shot) {
+          slot.classList.add('empty');
+          slot.textContent = 'x';
+        } else {
+          const mother = shots.find(item => item.shotId === shot.motherId) || shot;
+          const value = scoreShot(mother);
+          const isW = shots.some(item => item.clusterId === shot.clusterId && item.shotId !== shot.shotId);
+          slot.textContent = String(value);
+          if (isW) slot.classList.add('w-score');
+          total += value;
+        }
+        currentRoundScore.append(slot);
+      }
+      const separator = document.createElement('span');
+      separator.className = 'score-separator';
+      separator.textContent = '/';
+      currentRoundScore.append(separator);
+      const totalNode = document.createElement('span');
+      totalNode.className = 'score-total';
+      if (!shots.length) totalNode.classList.add('empty');
+      totalNode.textContent = shots.length ? String(total) : 'XX';
+      currentRoundScore.append(totalNode);
+    }
+
     function drawScoreTable() {
       let accumulated = 0;
       const firstIncomplete = firstIncompleteRound();
@@ -1662,6 +1703,7 @@
       saveScoreButton.disabled = analysisMode || browsingMode;
       distanceButton.disabled = analysisMode || browsingMode;
       drawRoundAnalysisLegend();
+      drawCurrentRoundScore();
       if (updateScore) {
         drawScoreTable();
         if (!analysisMode && !browsingMode) persistBoardState();
