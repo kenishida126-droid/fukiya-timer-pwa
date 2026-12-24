@@ -53,6 +53,12 @@
     .current-round-score .score-separator { display:inline-block; padding:0 .18em; }
     .current-round-score .score-total { display:inline-block; min-width:1.5em; text-align:center; color:#0000ff; font-weight:900; }
     .current-round-score .score-total.empty { color:#c8c8c8; }
+    .current-round-score .score-total.score-low,
+    .current-round-score.analysis-summary .analysis-round-total.score-low,
+    .current-round-score.analysis-summary .analysis-game-total.score-low { color:#999999; }
+    .current-round-score .score-total.score-high,
+    .current-round-score.analysis-summary .analysis-round-total.score-high,
+    .current-round-score.analysis-summary .analysis-game-total.score-high { color:red; }
     .current-round-score.analysis-summary { gap:0; font-size:clamp(18px,6vw,30px); letter-spacing:.02em; color:#0000ff; }
     .current-round-score.analysis-summary .analysis-round-total { display:inline-block; width:1.8em; text-align:center; color:#0000ff; font-weight:900; }
     .current-round-score.analysis-summary .analysis-separator { display:inline-block; padding:0 .08em; color:#0000ff; font-weight:900; }
@@ -1553,6 +1559,8 @@
           }
           const roundTotal = document.createElement('span');
           roundTotal.className = 'analysis-round-total';
+          if (round.total < 25) roundTotal.classList.add('score-low');
+          else if (round.total >= 30) roundTotal.classList.add('score-high');
           roundTotal.textContent = String(round.total);
           currentRoundScore.append(roundTotal);
           gameTotal += round.total;
@@ -1562,6 +1570,8 @@
         equals.textContent = '=';
         const gameTotalNode = document.createElement('span');
         gameTotalNode.className = 'analysis-game-total';
+        if (gameTotal < 150) gameTotalNode.classList.add('score-low');
+        else if (gameTotal >= 180) gameTotalNode.classList.add('score-high');
         gameTotalNode.textContent = String(gameTotal);
         currentRoundScore.append(equals, gameTotalNode);
         currentRoundScore.setAttribute('aria-label', `各Round合計 ${existingRoundTotals.map(round => round.total).join(' / ')}、Game合計 ${gameTotal}`);
@@ -1595,7 +1605,12 @@
       currentRoundScore.append(separator);
       const totalNode = document.createElement('span');
       totalNode.className = 'score-total';
-      if (!shots.length) totalNode.classList.add('empty');
+      if (!shots.length) {
+        totalNode.classList.add('empty');
+      } else if (shots.length === 5) {
+        if (total < 25) totalNode.classList.add('score-low');
+        else if (total >= 30) totalNode.classList.add('score-high');
+      }
       totalNode.textContent = shots.length ? String(total) : 'XX';
       currentRoundScore.append(totalNode);
     }
