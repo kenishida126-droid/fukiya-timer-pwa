@@ -67,6 +67,13 @@
     .current-round-score.analysis-summary .analysis-separator { display:inline-block; padding:0 .08em; color:#000000; font-weight:900; }
     .current-round-score.analysis-summary .analysis-game-total { display:inline-block; min-width:2.5em; text-align:center; color:#0000ff; font-weight:900; }
     .mark-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 10px; width:100%; box-sizing:border-box; margin:8px auto 0; font-size:clamp(12px, 3.6vw, 16px); }
+    /* 虫眼鏡はスコア行と凡例行の間に重ねて配置し、通常レイアウトの高さを変えない */
+    #zoom-stage-lower { position:relative; }
+    .zoom-reset-row { position:absolute; z-index:8; top:0; left:0; width:39px; height:39px; display:flex; align-items:center; justify-content:flex-start; margin:0; padding:0; pointer-events:auto; }
+    .zoom-reset-row[hidden] { display:none; }
+    #zoom-reset-button { display:inline-flex; align-items:center; justify-content:center; width:39px; height:39px; min-width:39px; padding:0; border:0; border-radius:50%; background:transparent; color:#20332e; -webkit-tap-highlight-color:transparent; }
+    #zoom-reset-button svg { display:block; width:34.5px; height:34.5px; }
+    #zoom-reset-button:active { background:#dce8df; }
     .legend-item { display:flex; align-items:center; gap:2px; white-space:nowrap; flex:none; }
     .legend-symbol { width:1.3em; height:1.3em; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid #111; border-radius:50%; flex:none; font-weight:900; line-height:1; }
     .legend-single { background:#25e2ef; color:#111; }
@@ -280,6 +287,51 @@
     </div>
     <section class="card" id="zoom-stage-lower" aria-label="スコア・操作">
       <div id="current-round-score" class="current-round-score" aria-label="現Roundの得点" aria-live="polite"></div>
+      <div id="zoom-reset-row" class="zoom-reset-row" hidden>
+        <button id="zoom-reset-button" type="button" aria-label="拡縮を解除して100%表示に戻す" title="100%表示に戻す">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="lensGlass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff" stop-opacity=".92"/>
+                <stop offset=".48" stop-color="#d9f1f7" stop-opacity=".48"/>
+                <stop offset="1" stop-color="#83b9ca" stop-opacity=".28"/>
+              </linearGradient>
+              <linearGradient id="metalRim" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff"/>
+                <stop offset=".28" stop-color="#89949b"/>
+                <stop offset=".58" stop-color="#f7f9fa"/>
+                <stop offset="1" stop-color="#46535b"/>
+              </linearGradient>
+              <linearGradient id="handleMetal" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#59656c"/>
+                <stop offset=".35" stop-color="#f5f7f8"/>
+                <stop offset=".68" stop-color="#7c898f"/>
+                <stop offset="1" stop-color="#303b42"/>
+              </linearGradient>
+              <linearGradient id="grip" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#26343b"/>
+                <stop offset=".45" stop-color="#65747c"/>
+                <stop offset="1" stop-color="#202b31"/>
+              </linearGradient>
+            </defs>
+            <!-- handle: metal neck and dark textured grip -->
+            <path d="M29.2 28.8 L33.1 32.7" fill="none" stroke="#263238" stroke-width="7.2" stroke-linecap="round"/>
+            <path d="M29.2 28.8 L33.1 32.7" fill="none" stroke="url(#handleMetal)" stroke-width="5.1" stroke-linecap="round"/>
+            <path d="M33.1 32.7 L41.1 40.7" fill="none" stroke="#182329" stroke-width="8.2" stroke-linecap="round"/>
+            <path d="M33.1 32.7 L41.1 40.7" fill="none" stroke="url(#grip)" stroke-width="6.2" stroke-linecap="round"/>
+            <path d="M35.2 35.0 L39.1 38.9" fill="none" stroke="#aeb9be" stroke-opacity=".65" stroke-width=".8" stroke-linecap="round"/>
+            <!-- lens housing, polished metal bezel and glass -->
+            <circle cx="19.5" cy="19.5" r="14.1" fill="#263238" opacity=".22"/>
+            <circle cx="19.5" cy="19.5" r="13.2" fill="url(#metalRim)" stroke="#263238" stroke-width="1.1"/>
+            <circle cx="19.5" cy="19.5" r="10.9" fill="url(#lensGlass)" stroke="#34434a" stroke-width="1.15"/>
+            <path d="M12.2 15.1 C14.2 10.8 20.3 9.0 24.8 12.0" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" opacity=".92"/>
+            <path d="M11.3 19.1 C11.5 16.9 12.4 15.2 13.8 13.9" fill="none" stroke="#ffffff" stroke-width=".9" stroke-linecap="round" opacity=".8"/>
+            <path d="M22.5 25.9 C25.4 24.9 27.2 22.8 27.8 20.0" fill="none" stroke="#6e9eae" stroke-width=".75" opacity=".55"/>
+            <!-- small joint collar -->
+            <circle cx="30.8" cy="30.8" r="3.1" fill="url(#metalRim)" stroke="#263238" stroke-width=".8"/>
+          </svg>
+        </button>
+      </div>
       <div id="round-analysis-legend" class="round-analysis-legend" aria-label="Roundごとの着矢点色" hidden></div>
       <div class="mark-legend" aria-label="着矢記号の凡例">
         <span class="legend-item"><span class="legend-symbol legend-single">1</span>:単独矢</span>
@@ -935,6 +987,7 @@
     }
 
     function showBoard() {
+      if (typeof window.__resetBoardZoom === 'function') window.__resetBoardZoom();
       deletedHistoryBackup = null;
       browsingMode = false;
       historyScreen.hidden = true;
@@ -2315,6 +2368,11 @@
     const shell = document.getElementById('zoom-stage-shell');
     const stage = document.getElementById('zoom-stage');
     const target = document.getElementById('target');
+    const resetRow = document.getElementById('zoom-reset-row');
+    const resetButton = document.getElementById('zoom-reset-button');
+    const lower = document.getElementById('zoom-stage-lower');
+    const scoreRow = document.getElementById('current-round-score');
+    const markLegend = lower && lower.querySelector('.mark-legend');
     if (!shell || !stage || !target) return;
 
     // 起動直後は通常のページ操作。盤面上でピンチした時点で拡縮モードへ移行する。
@@ -2332,8 +2390,36 @@
       tx = Math.max(-maxX, Math.min(0, tx));
       ty = Math.max(-maxY, Math.min(0, ty));
     }
+    // 虫眼鏡の左端は、凡例側の左端ではなく的枠そのものの左端に合わせる。
+    // 初期表示時（scale=1）の相対位置を取得して保持し、拡縮中も同じ横位置を使う。
+    let resetButtonLeft = null;
+    function positionResetButton() {
+      if (!resetRow || !lower || !scoreRow || !markLegend) return;
+      const scoreRect = scoreRow.getBoundingClientRect();
+      const legendRect = markLegend.getBoundingClientRect();
+      const lowerRect = lower.getBoundingClientRect();
+      if (resetButtonLeft === null) {
+        const targetRect = target.getBoundingClientRect();
+        resetButtonLeft = targetRect.left - lowerRect.left;
+      }
+      const middleY = (scoreRect.bottom + legendRect.top) / 2;
+      resetRow.style.left = `${resetButtonLeft}px`;
+      resetRow.style.top = `${middleY - lowerRect.top - resetRow.offsetHeight / 2}px`;
+    }
+    function syncResetButton() {
+      if (resetRow) resetRow.hidden = !(zoomMode && scale > 1.0001);
+      positionResetButton();
+    }
+    function resetZoomMode() {
+      scale = 1; tx = 0; ty = 0; zoomMode = false; gesture = null; pan = null;
+      applyTransform();
+    }
+    window.__resetBoardZoom = resetZoomMode;
+    if (resetButton) resetButton.addEventListener('click', resetZoomMode);
+
     function applyTransform() {
       clampPosition();
+      syncResetButton();
       stage.style.transform = scale === 1 && tx === 0 && ty === 0
         ? 'none' : `translate3d(${tx}px,${ty}px,0) scale(${scale})`;
       shell.style.height = `${baseHeight}px`;
@@ -2375,6 +2461,7 @@
       if (gesture && e.touches.length >= 2) {
         const a=e.touches[0], b=e.touches[1], mid=midpoint(a,b), r=shell.getBoundingClientRect();
         scale=Math.max(MIN_SCALE,Math.min(MAX_SCALE,gesture.startScale*distance(a,b)/gesture.startDistance));
+        zoomMode = scale > 1.0001;
         tx=mid.x-r.left-gesture.anchorX*scale;
         ty=mid.y-r.top-gesture.anchorY*scale;
         applyTransform();
@@ -2406,7 +2493,8 @@
       const r=shell.getBoundingClientRect(), factor=Math.exp(-e.deltaY*0.002);
       const next=Math.max(MIN_SCALE,Math.min(MAX_SCALE,scale*factor));
       const ax=(e.clientX-r.left-tx)/scale, ay=(e.clientY-r.top-ty)/scale;
-      scale=next; tx=e.clientX-r.left-ax*scale; ty=e.clientY-r.top-ay*scale;
+      scale=next; zoomMode = scale > 1.0001;
+      tx=e.clientX-r.left-ax*scale; ty=e.clientY-r.top-ay*scale;
       applyTransform();
     },{passive:false});
 
@@ -2414,6 +2502,12 @@
       baseHeight=stage.offsetHeight;
       applyTransform();
     });
+    if (window.ResizeObserver && lower) {
+      const resetPositionObserver = new ResizeObserver(positionResetButton);
+      resetPositionObserver.observe(lower);
+      if (scoreRow) resetPositionObserver.observe(scoreRow);
+      if (markLegend) resetPositionObserver.observe(markLegend);
+    }
     applyTransform();
   })();
   </script>
