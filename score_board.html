@@ -8,6 +8,8 @@
   <style>
     :root { color-scheme: light; --ink:#20332e; --muted:#687a73; --green:#16745b; --paper:#f4f6f1; }
     * { box-sizing:border-box; }
+    /* 拡大した上部領域が横にはみ出しても、ページ全体の横スクロールは発生させない。縦スクロールは維持する。 */
+    html, body { overflow-x:hidden; }
     body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
     main { width:min(100%,560px); margin:auto; padding:26px 20px 30px; }
     header { position:relative; text-align:center; margin-bottom:20px; }
@@ -46,8 +48,8 @@
     .target-wrap { width:calc(100vw - 8px); margin:0 calc(50% - 50vw + 4px); }
     #target { display:block; width:100%; height:auto; cursor:crosshair; user-select:none; touch-action:pan-x pan-y pinch-zoom; }
     #target .shot-mark, #target .shot-mark * { touch-action:none; }
-    .current-round-score { position:relative; display:block; width:100%; height:1.15em; margin:0 auto; padding:0; font-size:clamp(18px,6vw,30px); line-height:1.15; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
-    .current-round-score .shots-group { position:absolute; left:50%; top:0; transform:translateX(-50%); display:inline-block; width:max-content; color:var(--ink); }
+    .current-round-score { position:relative; display:flex; justify-content:center; align-items:baseline; width:100%; height:1.15em; margin:0 auto; padding:0; font-size:clamp(18px,6vw,30px); line-height:1.15; font-weight:800; letter-spacing:.12em; white-space:nowrap; }
+    .current-round-score .shots-group { position:static; display:inline-block; width:max-content; color:var(--ink); }
     .current-round-score .score-slot { display:inline; color:var(--ink); font-weight:800; }
     .current-round-score .score-slot.empty { color:#c8c8c8; }
     .current-round-score .score-slot.w-score { color:#c62828; }
@@ -197,12 +199,22 @@
     .note-color-red { background:#e32636; }
     .note-color-blue { background:#0000ff; }
     .boundary-note { margin:9px 0 0; text-align:center; font-size:12px; color:var(--muted); }
+
+    /* 上部作業領域：タイトルから的盤面までを一体で拡縮・移動 */
+    /* 上部領域の幅は従来のmain内幅を維持。左右の矢印を切らず、上下方向だけ境界でクリップする。 */
+    #zoom-stage-shell { position:relative; width:100%; margin-left:0; overflow:visible; clip-path:inset(-24px -100vw 0 -100vw); }
+    #zoom-stage { position:absolute; top:0; left:0; width:100%; transform-origin:0 0; touch-action:pan-y pinch-zoom; will-change:transform; }
+    #zoom-stage .card { padding-bottom:0; }
+    #zoom-stage-lower { padding-top:0; }
+
   </style>
 </head>
 <body>
   <main>
+    <div id="zoom-stage-shell">
+      <div id="zoom-stage">
     <header>
-      <div class="credit">ver.2.2　by Ken.Ishida</div>
+      <div class="credit">ver.2.3　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -263,6 +275,10 @@
           </div>
         </div>
       </div>
+      </section>
+      </div>
+    </div>
+    <section class="card" id="zoom-stage-lower" aria-label="スコア・操作">
       <div id="current-round-score" class="current-round-score" aria-label="現Roundの得点" aria-live="polite"></div>
       <div id="round-analysis-legend" class="round-analysis-legend" aria-label="Roundごとの着矢点色" hidden></div>
       <div class="mark-legend" aria-label="着矢記号の凡例">
@@ -407,6 +423,7 @@
     const rounds = Array.from({length: 6}, () => []);
     let currentRound = 0;
     let shots = rounds[currentRound];
+    Object.defineProperty(window, '__scoreBoardShotsForZoom', { configurable:true, get:() => shots.map(shot => displayShotPosition(shot)) });
     let gameNote = '';
     let gameNoteColor = '#111111';
     let noteEditingHistoryId = null;
@@ -1616,9 +1633,7 @@
       currentRoundScore.append(shotsGroup);
       const totalGroup = document.createElement('span');
       totalGroup.className = 'total-group';
-      totalGroup.style.position = 'absolute';
-      totalGroup.style.left = 'calc(50% + 2.45em)';
-      totalGroup.style.top = '0';
+      totalGroup.style.position = 'static';
       const separator = document.createElement('span');
       separator.className = 'score-separator';
       separator.textContent = '/';
@@ -2294,5 +2309,114 @@
       });
     })();
   </script>
+
+  <script>
+  (() => {
+    const shell = document.getElementById('zoom-stage-shell');
+    const stage = document.getElementById('zoom-stage');
+    const target = document.getElementById('target');
+    if (!shell || !stage || !target) return;
+
+    // 起動直後は通常のページ操作。盤面上でピンチした時点で拡縮モードへ移行する。
+    let scale = 1, tx = 0, ty = 0;
+    let baseHeight = stage.offsetHeight;
+    let zoomMode = false;
+    let gesture = null;
+    let pan = null;
+    const MIN_SCALE = 1, MAX_SCALE = 4;
+
+    function clampPosition() {
+      if (scale <= 1.0001) { scale = 1; tx = 0; ty = 0; return; }
+      const maxX = Math.max(0, stage.offsetWidth * scale - shell.clientWidth);
+      const maxY = Math.max(0, stage.offsetHeight * scale - baseHeight);
+      tx = Math.max(-maxX, Math.min(0, tx));
+      ty = Math.max(-maxY, Math.min(0, ty));
+    }
+    function applyTransform() {
+      clampPosition();
+      stage.style.transform = scale === 1 && tx === 0 && ty === 0
+        ? 'none' : `translate3d(${tx}px,${ty}px,0) scale(${scale})`;
+      shell.style.height = `${baseHeight}px`;
+      stage.style.touchAction = (zoomMode && scale > 1.0001) ? 'none' : 'pan-y pinch-zoom';
+    }
+    function distance(a,b) { return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
+    function midpoint(a,b) { return {x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2}; }
+    function isInteractive(el) {
+      return !!(el && el.closest && el.closest('button,a,input,select,textarea,[role="button"]'));
+    }
+    function onStart(e) {
+      if (e.touches.length >= 2) {
+        // ピンチ開始位置は的盤面内に限定。タイトル等での2本指操作は通常動作のまま。
+        if (!(e.target.closest && e.target.closest('#target'))) return;
+        zoomMode = true;
+        const a=e.touches[0], b=e.touches[1], mid=midpoint(a,b);
+        const r=shell.getBoundingClientRect();
+        gesture={startDistance:Math.max(1,distance(a,b)), startScale:scale,
+          anchorX:(mid.x-r.left-tx)/scale, anchorY:(mid.y-r.top-ty)/scale};
+        pan=null;
+        applyTransform();
+        e.preventDefault();
+        return;
+      }
+      if (e.touches.length !== 1 || !zoomMode || scale <= 1.0001) return;
+      if (isInteractive(e.target)) return;
+      // 着矢点上のドラッグは既存の着矢点移動処理を優先する。
+      if (e.target.closest && e.target.closest('#target')) {
+        try {
+          const p=target.createSVGPoint(); p.x=e.touches[0].clientX; p.y=e.touches[0].clientY;
+          const q=p.matrixTransform(target.getScreenCTM().inverse());
+          const list=window.__scoreBoardShotsForZoom;
+          if (Array.isArray(list) && list.some(v=>Math.hypot(v.x-q.x,v.y-q.y)<18)) return;
+        } catch (_) {}
+      }
+      pan={x:e.touches[0].clientX,y:e.touches[0].clientY,lastX:e.touches[0].clientX,lastY:e.touches[0].clientY,moved:false};
+    }
+    function onMove(e) {
+      if (gesture && e.touches.length >= 2) {
+        const a=e.touches[0], b=e.touches[1], mid=midpoint(a,b), r=shell.getBoundingClientRect();
+        scale=Math.max(MIN_SCALE,Math.min(MAX_SCALE,gesture.startScale*distance(a,b)/gesture.startDistance));
+        tx=mid.x-r.left-gesture.anchorX*scale;
+        ty=mid.y-r.top-gesture.anchorY*scale;
+        applyTransform();
+        e.preventDefault();
+        return;
+      }
+      if (pan && e.touches.length===1 && !gesture) {
+        const t=e.touches[0], dx=t.clientX-pan.lastX, dy=t.clientY-pan.lastY;
+        if (!pan.moved && Math.hypot(t.clientX-pan.x,t.clientY-pan.y)>5) pan.moved=true;
+        if (pan.moved) {
+          tx+=dx; ty+=dy; pan.lastX=t.clientX; pan.lastY=t.clientY;
+          applyTransform(); e.preventDefault();
+        }
+      }
+    }
+    function onEnd(e) {
+      if (gesture && e.touches.length < 2) gesture=null;
+      if (e.touches.length===0) pan=null;
+    }
+    stage.addEventListener('touchstart',onStart,{capture:true,passive:false});
+    stage.addEventListener('touchmove',onMove,{capture:true,passive:false});
+    stage.addEventListener('touchend',onEnd,{capture:true,passive:false});
+    stage.addEventListener('touchcancel',onEnd,{capture:true,passive:false});
+
+    // PCではCtrl+ホイールで拡縮。100%時の移動量は常にゼロ。
+    stage.addEventListener('wheel',e=>{
+      if (!e.ctrlKey) return;
+      e.preventDefault(); zoomMode=true;
+      const r=shell.getBoundingClientRect(), factor=Math.exp(-e.deltaY*0.002);
+      const next=Math.max(MIN_SCALE,Math.min(MAX_SCALE,scale*factor));
+      const ax=(e.clientX-r.left-tx)/scale, ay=(e.clientY-r.top-ty)/scale;
+      scale=next; tx=e.clientX-r.left-ax*scale; ty=e.clientY-r.top-ay*scale;
+      applyTransform();
+    },{passive:false});
+
+    window.addEventListener('resize',()=>{
+      baseHeight=stage.offsetHeight;
+      applyTransform();
+    });
+    applyTransform();
+  })();
+  </script>
+
 </body>
 </html>
