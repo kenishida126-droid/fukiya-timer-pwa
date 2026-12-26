@@ -1778,7 +1778,7 @@
     function draw(updateScore = true) {
       syncNoteDisplay();
       syncMarkerSizeControl();
-      const labelFontSize = 20 * 260 / svg.getBoundingClientRect().width;
+      const labelFontSize = 20 * 260 / (svg.clientWidth || svg.getBoundingClientRect().width);
       roundLabel.setAttribute('font-size', String(analysisMode ? labelFontSize : 15));
       viewModeLabel.setAttribute('font-size', String(labelFontSize));
       roundLabel.setAttribute('fill', '#0000ff');
@@ -2407,7 +2407,13 @@
       resetRow.style.top = `${middleY - lowerRect.top - resetRow.offsetHeight / 2}px`;
     }
     function syncResetButton() {
-      if (resetRow) resetRow.hidden = !(zoomMode && scale > 1.0001);
+      if (resetRow) {
+        // 表示条件は入力方式に依存させず、実際の拡大率だけで判定する。
+        // Ctrl+ホイール（PC）とピンチ（スマホ）の両方で同じ表示状態にする。
+        const show = scale > 1.0001;
+        resetRow.hidden = !show;
+        resetRow.style.display = show ? 'flex' : 'none';
+      }
       positionResetButton();
     }
     function resetZoomMode() {
@@ -2486,6 +2492,57 @@
     stage.addEventListener('touchend',onEnd,{capture:true,passive:false});
     stage.addEventListener('touchcancel',onEnd,{capture:true,passive:false});
 
+    // PC：拡縮モード中の左ドラッグは上部ステージの移動に使用する。
+    // 着矢点上では既存の着矢点ドラッグを優先し、ドラッグと判定するまでは
+    // 通常のクリック（着矢点追加など）を妨げない。
+    let mousePanCandidate = null;
+    let mousePanMoved = false;
+    function isShotMarkerAtPointer(e) {
+      if (!(e.target.closest && e.target.closest('#target'))) return false;
+      try {
+        const p = target.createSVGPoint();
+        p.x = e.clientX; p.y = e.clientY;
+        const q = p.matrixTransform(target.getScreenCTM().inverse());
+        const list = window.__scoreBoardShotsForZoom;
+        return Array.isArray(list) && list.some(v => Math.hypot(v.x - q.x, v.y - q.y) < 18);
+      } catch (_) { return false; }
+    }
+    stage.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return;
+      if (!zoomMode || scale <= 1.0001 || isInteractive(e.target)) return;
+      if (isShotMarkerAtPointer(e)) return;
+      mousePanCandidate = { id:e.pointerId, x:e.clientX, y:e.clientY, lastX:e.clientX, lastY:e.clientY };
+      mousePanMoved = false;
+    }, true);
+    stage.addEventListener('pointermove', e => {
+      if (!mousePanCandidate || e.pointerId !== mousePanCandidate.id) return;
+      const dx = e.clientX - mousePanCandidate.lastX;
+      const dy = e.clientY - mousePanCandidate.lastY;
+      if (!mousePanMoved && Math.hypot(e.clientX - mousePanCandidate.x, e.clientY - mousePanCandidate.y) > 5) {
+        mousePanMoved = true;
+      }
+      if (mousePanMoved) {
+        tx += dx; ty += dy;
+        mousePanCandidate.lastX = e.clientX;
+        mousePanCandidate.lastY = e.clientY;
+        applyTransform();
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+    function finishMousePan(e) {
+      if (!mousePanCandidate || (e && e.pointerId !== mousePanCandidate.id)) return;
+      if (mousePanMoved && e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+      mousePanCandidate = null;
+      mousePanMoved = false;
+    }
+    stage.addEventListener('pointerup', finishMousePan, true);
+    stage.addEventListener('pointercancel', finishMousePan, true);
+    stage.addEventListener('lostpointercapture', finishMousePan, true);
+
     // PCではCtrl+ホイールで拡縮。100%時の移動量は常にゼロ。
     stage.addEventListener('wheel',e=>{
       if (!e.ctrlKey) return;
@@ -2496,6 +2553,7 @@
       scale=next; zoomMode = scale > 1.0001;
       tx=e.clientX-r.left-ax*scale; ty=e.clientY-r.top-ay*scale;
       applyTransform();
+      syncResetButton();
     },{passive:false});
 
     window.addEventListener('resize',()=>{
