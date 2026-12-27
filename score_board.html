@@ -82,13 +82,12 @@
     .legend-double { background:#ffeb3b; color:#c62828; }
     .legend-triple { background:#00ff00; color:#c62828; }
     .w-score { color:#c62828; font-weight:900; }
-    /* 0点の着矢点：泥・サビ色でゆっくり呼吸するように点滅 */
+    /* 0点の着矢点：矢の本数に応じた汚点色でゆっくり点滅 */
     @keyframes zero-point-pulse {
-      0%, 100% { opacity:.58; filter:drop-shadow(0 0 1px rgba(110,85,68,.35)); }
-      50% { opacity:1; filter:drop-shadow(0 0 6px rgba(110,85,68,.8)); }
+      0%, 100% { opacity:.58; filter:drop-shadow(0 0 1px var(--zero-point-glow)); }
+      50% { opacity:1; filter:drop-shadow(0 0 6px var(--zero-point-glow)); }
     }
     .shot-mark.zero-point circle:nth-child(3) {
-      fill:#6E5544 !important;
       animation:zero-point-pulse 2.4s ease-in-out infinite;
     }
 
@@ -1805,6 +1804,14 @@
         const halo = g.children[1];
         const circle = g.children[2];
         g.classList.toggle('zero-point', Boolean(cluster.zeroPoint));
+        const zeroPointColors = {
+          1: { fill:'#806044', glow:'rgba(128,96,68,.8)' },
+          2: { fill:'#526747', glow:'rgba(82,103,71,.8)' },
+          3: { fill:'#873B48', glow:'rgba(135,59,72,.8)' }
+        };
+        const zeroPointColor = zeroPointColors[cluster.count >= 3 ? 3 : cluster.count] || zeroPointColors[1];
+        if (cluster.zeroPoint) g.style.setProperty('--zero-point-glow', zeroPointColor.glow);
+        else g.style.removeProperty('--zero-point-glow');
         const markerStrokeWidth = analysisMode ? 2.4 : 1.4;
         const markerOuterRadius = markerRadius(markerSize);
         [halo, circle].forEach(markerCircle => {
@@ -1817,7 +1824,7 @@
         halo.setAttribute('stroke', '#fff');
         halo.setAttribute('stroke-width', String(markerStrokeWidth + 1.2));
         halo.setAttribute('clip-path', 'url(#one-point-black-area)');
-        const markerFill = cluster.zeroPoint ? '#6E5544' : cluster.count === 1 ? '#25e2ef' : cluster.count === 2 ? '#ffeb3b' : '#00ff00';
+        const markerFill = cluster.zeroPoint ? zeroPointColor.fill : cluster.count === 1 ? '#25e2ef' : cluster.count === 2 ? '#ffeb3b' : '#00ff00';
         const markerText = cluster.zeroPoint ? '#FFFFFF' : cluster.count === 1 ? '#111' : '#c62828';
         circle.setAttribute('fill', markerFill); circle.setAttribute('stroke', analysisMode ? ROUND_COLORS[cluster.roundIndex] : '#111'); circle.setAttribute('stroke-width', String(markerStrokeWidth)); circle.setAttribute('filter', 'url(#shot-shadow)');
         const text = g.children[3];
