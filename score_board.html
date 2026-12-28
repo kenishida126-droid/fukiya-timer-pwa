@@ -260,7 +260,7 @@
     <div id="zoom-stage-shell">
       <div id="zoom-stage">
     <header>
-      <div class="credit">ver.2.3ea　by Ken.Ishida</div>
+      <div class="credit">ver.2.4　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -1233,7 +1233,11 @@
     }
 
     function showBoard() {
-      if (typeof window.__resetBoardZoom === 'function') window.__resetBoardZoom();
+      // 日付/備考の入力欄にフォーカスが残ったまま画面を切り替えると、
+      // モバイルブラウザーが後からスクロール位置を補正する場合があるため先に解除する。
+      if (historyScreen.contains(document.activeElement) && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
       deletedHistoryBackup = null;
       browsingMode = false;
       historyScreen.hidden = true;
@@ -1241,7 +1245,11 @@
       updateScoreSource();
       updateSaveButtonLabel();
       persistBoardState();
-      window.scrollTo(0, 0);
+      // mainを表示した後のレイアウト確定を待ってから盤面寸法と拡縮状態を更新する。
+      requestAnimationFrame(() => {
+        if (typeof window.__refreshBoardLayout === 'function') window.__refreshBoardLayout();
+        window.scrollTo(0, 0);
+      });
     }
 
     function clearAllHistory() {
@@ -2719,6 +2727,13 @@
       applyTransform();
     }
     window.__resetBoardZoom = resetZoomMode;
+    // 履歴画面から戻った直後など、親要素がhiddenだった場合に備えて
+    // 表示後の実寸を取り直してから100%表示へ戻す。
+    window.__refreshBoardLayout = function() {
+      baseHeight = stage.offsetHeight;
+      shell.style.height = `${baseHeight}px`;
+      resetZoomMode();
+    };
     if (resetButton) resetButton.addEventListener('click', resetZoomMode);
 
     function applyTransform() {
