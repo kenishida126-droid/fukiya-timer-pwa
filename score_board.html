@@ -103,12 +103,14 @@
     .history-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:min(100%,420px); margin:10px auto 0; }
     .history-actions button { padding:10px 4px; font-size:clamp(17px, 5.5vw, 24px); white-space:nowrap; }
     #save-score { color:#fff; background:#405b78; }
+    #save-score[aria-disabled="true"] { opacity:.45; cursor:default; }
     #open-history { color:#fff; background:#16745b; }
     #history-screen { width:min(100%,760px); height:100vh; height:100dvh; margin:auto; padding:18px 10px 16px; display:flex; flex-direction:column; overflow:hidden; }
     #history-screen[hidden] { display:none; }
-    .history-toolbar { display:flex; justify-content:center; gap:10px; margin-bottom:14px; }
-    .history-toolbar button { min-width:100px; font-size:18px; }
+    .history-toolbar { display:flex; justify-content:center; gap:6px; margin-bottom:14px; }
+    .history-toolbar button { min-width:76px; padding-left:7px; padding-right:7px; font-size:18px; }
     #history-back { background:#858585; color:#fff; }
+    #history-analysis { background:#16745b; color:#fff; }
     #history-update { background:#579bd2; color:#fff; }
     #history-delete { background:#ffeb3b; color:#c62828; }
     .history-bottom-actions { display:flex; justify-content:center; gap:10px; padding:10px 0 2px; flex:none; }
@@ -135,6 +137,44 @@
     #history-table { width:696px; min-width:696px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:18px; border-left:2px solid #83b96b; border-top:2px solid #83b96b; }
     #history-table th, #history-table td { border-right:1px solid #83b96b; border-bottom:1px solid #83b96b; padding:5px 2px; text-align:center; white-space:nowrap; overflow:hidden; }
     #history-table th { position:sticky; top:0; z-index:2; background:#e7f0e2; color:var(--ink); font-weight:500; border-top:2px solid #83b96b; box-shadow:0 1px 0 #83b96b; }
+    #history-table th.history-feature-header { position:sticky; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    #history-table th.history-feature-header::before { content:"◤"; position:absolute; top:0; left:2px; color:#557b4a; font-size:9px; line-height:1; }
+    #history-table th.history-feature-header.active { background:#fff2a8; color:#c62828; font-weight:800; }
+    #history-table th.history-feature-header.active::before { color:#c62828; }
+    .history-analysis-overlay { position:fixed; z-index:2500; inset:0; display:grid; place-items:center; padding:12px; background:rgba(0,0,0,.48); }
+    .history-analysis-overlay[hidden] { display:none; }
+    .history-analysis-panel { width:min(560px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:12px 12px 14px; border:2px solid #e32636; border-radius:12px; background:#fff; box-shadow:0 8px 28px #0005; }
+    .analysis-stats { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(16px,4.1vw,21px); }
+    .analysis-stats th,.analysis-stats td { border:1px solid #438b35; padding:5px 1px; text-align:center; white-space:nowrap; }
+    .analysis-stats thead th { background:#dcefd5; color:#111; font-weight:800; }
+    .analysis-stats thead th:first-child { width:25%; padding:0; }
+    .analysis-stats thead th:not(:first-child) { width:18.75%; }
+    .analysis-stats tbody th { text-align:center; padding:5px 1px; background:#dcefd5; color:#111; }
+    .analysis-stats .count-cell { color:#111; font-weight:800; text-align:center !important; }
+    .analysis-stats .metric-cell { color:#111; font-weight:800; text-align:center !important; }
+    .analysis-stats td.round-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
+    .analysis-stats td.round-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
+    .analysis-stats td.round-under25 { background:#111; color:#fff; font-weight:800; }
+    .analysis-stats td.total-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
+    .analysis-stats td.total-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
+    .analysis-stats td.total-under150 { background:#111; color:#fff; font-weight:800; }
+    #analysis-distance-button { position:relative; display:block; width:100%; min-width:0; height:100%; padding:6px 2px; border:0; border-radius:0; background:#dcefd5; color:#111; font:inherit; font-weight:800; text-align:center; }
+    #analysis-distance-button::before { content:"◤"; position:absolute; top:0; left:2px; color:#557b4a; font-size:10px; line-height:1; }
+    #analysis-distance-button.active { background:#fff2a8; color:#c62828; }
+    #analysis-distance-button.active::before { color:#c62828; }
+    .analysis-counts { display:grid; grid-template-columns:max-content 1.1em 2.2em; column-gap:0; justify-content:start; margin:7px 0 0 18px; font-size:clamp(18px,5vw,23px); line-height:1.3; font-weight:800; }
+    .analysis-counts .count-label { grid-column:1; white-space:nowrap; }
+    .analysis-counts .count-equals { grid-column:2; text-align:center; }
+    .analysis-counts .count-value { grid-column:3; display:block; min-width:0; text-align:center; }
+    .analysis-counts .perfect { color:#087bd1; }
+    .analysis-counts .red { color:#e32636; }
+    .analysis-counts .muted { color:#777; }
+    .analysis-popup-actions { display:flex; justify-content:center; margin-top:10px; }
+    #analysis-popup-back { min-width:110px; padding:7px 18px; background:#858585; color:#fff; font-size:17px; }
+    .history-distance-menu { position:fixed; z-index:3000; min-width:92px; max-height:60vh; overflow:auto; padding:4px; border:1px solid #8b9b8e; border-radius:8px; background:#fff; box-shadow:0 5px 16px #0004; }
+    .history-distance-menu[hidden] { display:none; }
+    .history-distance-option { display:block; width:100%; padding:9px 12px; border:0; border-radius:4px; background:#fff; color:var(--ink); font-size:16px; line-height:1.2; text-align:left; white-space:nowrap; }
+    .history-distance-option[aria-selected="true"] { background:#fff2a8; color:#c62828; }
     #history-table tr > :first-child { border-left:2px solid #83b96b; }
     #history-table tr > :last-child { border-right:2px solid #83b96b; }
     #history-table tbody tr:last-child td { border-bottom:2px solid #83b96b; }
@@ -220,7 +260,7 @@
     <div id="zoom-stage-shell">
       <div id="zoom-stage">
     <header>
-      <div class="credit">ver.2.3　by Ken.Ishida</div>
+      <div class="credit">ver.2.3ea　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -365,6 +405,7 @@
   <section id="history-screen" aria-label="スコア履歴表" hidden>
     <div class="history-toolbar">
       <button id="history-back" type="button">戻る</button>
+      <button id="history-analysis" type="button">分析</button>
       <button id="history-update" type="button" disabled>選択</button>
       <button id="history-delete" type="button" disabled>削除</button>
     </div>
@@ -379,6 +420,28 @@
         <tbody id="history-rows"></tbody>
       </table>
       <p id="history-empty" class="history-empty" hidden>履歴はまだありません</p>
+    </div>
+    <div id="history-distance-menu" class="history-distance-menu" role="menu" hidden></div>
+    <div id="history-analysis-overlay" class="history-analysis-overlay" hidden>
+      <section class="history-analysis-panel" role="dialog" aria-modal="true" aria-label="スコア分析">
+        <table class="analysis-stats" aria-label="Rnd・Game分析">
+          <thead><tr><th><button id="analysis-distance-button" type="button" aria-label="距離フィルター">距離</button></th><th>cnt.</th><th>Max.</th><th>avg.</th><th>Min.</th></tr></thead>
+          <tbody>
+            <tr><th>Rnd.分析</th><td id="analysis-rnd-count" class="count-cell">0</td><td id="analysis-rnd-max" class="metric-cell">--</td><td id="analysis-rnd-avg" class="metric-cell">--</td><td id="analysis-rnd-min" class="metric-cell">--</td></tr>
+            <tr><th>Game分析</th><td id="analysis-game-count" class="count-cell">0</td><td id="analysis-game-max" class="metric-cell">---</td><td id="analysis-game-avg" class="metric-cell">---.-</td><td id="analysis-game-min" class="metric-cell">---</td></tr>
+          </tbody>
+        </table>
+        <div id="analysis-distance-menu" class="history-distance-menu" role="menu" hidden></div>
+        <div class="analysis-counts">
+          <span class="count-label perfect">Perfect</span><span class="count-equals perfect">=</span><span id="analysis-perfect" class="count-value perfect">0</span>
+          <span class="count-label red">200 over.</span><span class="count-equals red">=</span><span id="analysis-200" class="count-value red">0</span>
+          <span class="count-label red">190 over.</span><span class="count-equals red">=</span><span id="analysis-190" class="count-value red">0</span>
+          <span class="count-label red">180 over.</span><span class="count-equals red">=</span><span id="analysis-180" class="count-value red">0</span>
+          <span class="count-label">170 over.</span><span class="count-equals">=</span><span id="analysis-170" class="count-value">0</span>
+          <span class="count-label muted">150 und.</span><span class="count-equals muted">=</span><span id="analysis-150" class="count-value muted">0</span>
+        </div>
+        <div class="analysis-popup-actions"><button id="analysis-popup-back" type="button">戻る</button></div>
+      </section>
     </div>
     <div class="history-bottom-actions">
       <button id="history-clear-all" type="button">全消去</button>
@@ -436,8 +499,18 @@
     const historyScreen = document.querySelector('#history-screen');
     const historyRows = document.querySelector('#history-rows');
     const historyEmpty = document.querySelector('#history-empty');
+    const historyDistanceHeader = document.querySelector('#history-table thead th:nth-child(10)');
+    const historyTotalHeader = document.querySelector('#history-table thead th:nth-child(8)');
+    const historyDistanceMenu = document.querySelector('#history-distance-menu');
+    let historyDistanceFilter = 'all';
+    let historyTotalSortDescending = false;
     const historyOverallAverage = document.querySelector('#history-overall-average');
     const historyBackButton = document.querySelector('#history-back');
+    const historyAnalysisButton = document.querySelector('#history-analysis');
+    const historyAnalysisOverlay = document.querySelector('#history-analysis-overlay');
+    const analysisDistanceButton = document.querySelector('#analysis-distance-button');
+    const analysisDistanceMenu = document.querySelector('#analysis-distance-menu');
+    let analysisDistanceFilter = 'all';
     const historyUpdateButton = document.querySelector('#history-update');
     const historyDeleteButton = document.querySelector('#history-delete');
     const historyCsvButton = document.querySelector('#history-csv');
@@ -713,10 +786,15 @@
           input.setSelectionRange(0, input.value.length);
           return;
         }
+        const previousHistoryOrder = historyRecords.slice();
         const oldDate = record.date || '';
         record.date = newDate;
+        // 日付修正時は原本配列そのものを日付順に整列し、Game №の基準を統一する。
+        historyRecords.sort((a, b) => historyDateSortValue(a) - historyDateSortValue(b));
         if (!persistHistory()) {
-          record.date = oldDate;
+          historyRecords = previousHistoryOrder;
+          const originalRecord = historyRecords.find(item => item.id === record.id);
+          if (originalRecord) originalRecord.date = oldDate;
           renderHistory();
           return;
         }
@@ -729,6 +807,28 @@
       });
     }
 
+    function getVisibleHistoryRecords() {
+      // 原本配列は変更せず、履歴表とCSVで共通の表示順・表示対象を作る。
+      let visibleRecords = historyRecords.map((record, originalIndex) => ({record, originalIndex}));
+      visibleRecords.sort((a, b) => historyDateSortValue(a.record) - historyDateSortValue(b.record) || a.originalIndex - b.originalIndex);
+      if (historyDistanceFilter !== 'all') {
+        visibleRecords = visibleRecords.filter(item => (item.record.distance || '8m') === historyDistanceFilter);
+      }
+      if (historyTotalSortDescending) {
+        // 合計点Sortの対象は6Rnd.すべて完成したGameのみ。
+        // 6Rnd.未満または未完成Gameは、日付順のまま表の下部に残す。
+        const fullGames = visibleRecords.filter(item => isFullGame(item.record.rounds));
+        const otherGames = visibleRecords.filter(item => !isFullGame(item.record.rounds));
+        fullGames.sort((a, b) => {
+          const totalA = summarizeRounds(a.record.rounds).total;
+          const totalB = summarizeRounds(b.record.rounds).total;
+          return totalB - totalA || historyDateSortValue(a.record) - historyDateSortValue(b.record) || a.originalIndex - b.originalIndex;
+        });
+        visibleRecords = fullGames.concat(otherGames);
+      }
+      return visibleRecords;
+    }
+
     function renderHistory() {
       historyRows.replaceChildren();
       const fullRoundRecords = historyRecords.filter(record => isFullGame(record.rounds));
@@ -738,9 +838,12 @@
       } else {
         historyOverallAverage.textContent = '---';
       }
-      const rowCount = Math.max(20, historyRecords.length);
+
+      const visibleRecords = getVisibleHistoryRecords();
+      const rowCount = Math.max(20, visibleRecords.length);
       for (let index = 0; index < rowCount; index += 1) {
-        const record = historyRecords[index];
+        const entry = visibleRecords[index];
+        const record = entry ? entry.record : null;
         const row = document.createElement('tr');
         if (record) {
           row.classList.toggle('selected', record.id === selectedHistoryId);
@@ -750,7 +853,7 @@
           });
         }
         const summary = record ? summarizeRounds(record.rounds) : null;
-        const values = [String(index + 1), ...(summary ? summary.ends.map((score, roundIndex) => record.rounds[roundIndex].length ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', record ? (record.distance || '8m') : '', record ? (record.date || '') : '', record ? (record.note || '') : ''];
+        const values = [record ? String(entry.originalIndex + 1) : '', ...(summary ? summary.ends.map((score, roundIndex) => record.rounds[roundIndex].length ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', record ? (record.distance || '8m') : '', record ? (record.date || '') : '', record ? (record.note || '') : ''];
         values.forEach((value, cellIndex) => {
           const cell = document.createElement('td');
           cell.textContent = value;
@@ -797,8 +900,12 @@
         });
         historyRows.append(row);
       }
-      historyEmpty.hidden = historyRecords.length > 0;
+      historyEmpty.hidden = visibleRecords.length > 0;
       document.querySelector('#history-table').hidden = false;
+      historyDistanceHeader.classList.toggle('active', historyDistanceFilter !== 'all');
+      historyTotalHeader.classList.toggle('active', historyTotalSortDescending);
+      historyDistanceHeader.setAttribute('aria-label', historyDistanceFilter === 'all' ? '距離でフィルター' : `距離フィルター：${historyDistanceFilter}`);
+      historyTotalHeader.setAttribute('aria-label', historyTotalSortDescending ? '合計点：降順。タップで解除' : '合計点で降順Sort');
       historyUpdateButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
       historyDeleteButton.disabled = !historyRecords.some(record => record.id === selectedHistoryId);
       historyCsvButton.disabled = historyRecords.length === 0;
@@ -812,6 +919,141 @@
       historyRestoreButton.hidden = historyRecords.length > 0 && !pendingClearConfirmation;
     }
 
+    function closeHistoryDistanceMenu() {
+      historyDistanceMenu.hidden = true;
+    }
+
+    function openHistoryDistanceMenu() {
+      historyDistanceMenu.replaceChildren();
+      const distances = Array.from(new Set(historyRecords.map(record => record.distance || '8m')))
+        .sort((a, b) => parseFloat(b) - parseFloat(a));
+      const options = [{value:'all', label:'全て'}, ...distances.map(value => ({value, label:value}))];
+      options.forEach(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'history-distance-option';
+        button.textContent = option.label;
+        button.setAttribute('role', 'menuitemradio');
+        button.setAttribute('aria-selected', String(historyDistanceFilter === option.value));
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          historyDistanceFilter = option.value;
+          closeHistoryDistanceMenu();
+          renderHistory();
+        });
+        historyDistanceMenu.append(button);
+      });
+      const rect = historyDistanceHeader.getBoundingClientRect();
+      historyDistanceMenu.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - 110))}px`;
+      historyDistanceMenu.style.top = `${Math.min(rect.bottom + 2, window.innerHeight - 180)}px`;
+      historyDistanceMenu.hidden = false;
+    }
+
+    function openHistoryAnalysis() {
+      analysisDistanceFilter = historyDistanceFilter;
+      const distances = Array.from(new Set(historyRecords.map(record => record.distance || '8m')))
+        .sort((a, b) => parseFloat(b) - parseFloat(a));
+      updateAnalysisDistanceButton();
+      renderHistoryAnalysis();
+      historyAnalysisOverlay.hidden = false;
+      document.querySelector('#analysis-popup-back').focus();
+    }
+
+    function closeHistoryAnalysis() {
+      analysisDistanceMenu.hidden = true;
+      historyAnalysisOverlay.hidden = true;
+      historyAnalysisButton.focus();
+    }
+
+    function updateAnalysisDistanceButton() {
+      analysisDistanceButton.textContent = analysisDistanceFilter === 'all' ? '距離' : analysisDistanceFilter;
+      analysisDistanceButton.classList.toggle('active', analysisDistanceFilter !== 'all');
+      analysisDistanceButton.setAttribute('aria-label', analysisDistanceFilter === 'all' ? '距離フィルター：全て' : `距離フィルター：${analysisDistanceFilter}`);
+    }
+
+    function openAnalysisDistanceMenu() {
+      analysisDistanceMenu.replaceChildren();
+      const distances = Array.from(new Set(historyRecords.map(record => record.distance || '8m')))
+        .sort((a, b) => parseFloat(b) - parseFloat(a));
+      const options = [{value:'all', label:'全て'}, ...distances.map(value => ({value, label:value}))];
+      options.forEach(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'history-distance-option';
+        button.textContent = option.label;
+        button.setAttribute('role', 'menuitemradio');
+        button.setAttribute('aria-selected', String(analysisDistanceFilter === option.value));
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          analysisDistanceFilter = option.value;
+          analysisDistanceMenu.hidden = true;
+          updateAnalysisDistanceButton();
+          renderHistoryAnalysis();
+        });
+        analysisDistanceMenu.append(button);
+      });
+      const rect = analysisDistanceButton.getBoundingClientRect();
+      analysisDistanceMenu.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - 110))}px`;
+      analysisDistanceMenu.style.top = `${Math.min(rect.bottom + 2, window.innerHeight - 180)}px`;
+      analysisDistanceMenu.hidden = false;
+    }
+
+    function renderHistoryAnalysis() {
+      const records = historyRecords.filter(record => analysisDistanceFilter === 'all' || (record.distance || '8m') === analysisDistanceFilter);
+      const rndScores = [];
+      const gameScores = [];
+      let perfectCount = 0;
+      records.forEach(record => {
+        (record.rounds || []).forEach(round => {
+          if (round.length !== 5) return;
+          const score = round.reduce((sum, shot) => sum + scoreShot(shot), 0);
+          rndScores.push(score);
+          if (score === 35) perfectCount += 1;
+        });
+        if (isFullGame(record.rounds)) gameScores.push(summarizeRounds(record.rounds).total);
+      });
+      const setStats = (prefix, values, decimals) => {
+        const count = values.length;
+        const fmt = value => decimals ? Number(value).toFixed(decimals) : String(value);
+        const countCell = document.querySelector(`#analysis-${prefix}-count`);
+        const maxCell = document.querySelector(`#analysis-${prefix}-max`);
+        const avgCell = document.querySelector(`#analysis-${prefix}-avg`);
+        const minCell = document.querySelector(`#analysis-${prefix}-min`);
+        countCell.textContent = String(count);
+        [maxCell, avgCell, minCell].forEach(cell => cell.classList.remove('round-perfect','round-silver','round-under25','total-perfect','total-silver','total-under150','avg-cell'));
+        maxCell.textContent = count ? fmt(Math.max(...values)) : '--';
+        avgCell.textContent = count ? fmt(values.reduce((a,b)=>a+b,0) / count) : (decimals ? '--.-' : '--');
+        minCell.textContent = count ? fmt(Math.min(...values)) : '--';
+        const applyScoreCellStyle = (cell, score) => {
+          if (!count) return;
+          if (prefix === 'rnd') {
+            if (score === 35) cell.classList.add('round-perfect');
+            else if (score >= 30) cell.classList.add('round-silver');
+            else if (score < 25) cell.classList.add('round-under25');
+          } else {
+            if (score >= 180) cell.classList.add('total-perfect');
+            else if (score >= 170) cell.classList.add('total-silver');
+            else if (score < 150) cell.classList.add('total-under150');
+          }
+        };
+        if (count) {
+          applyScoreCellStyle(maxCell, Math.max(...values));
+          applyScoreCellStyle(avgCell, values.reduce((a,b)=>a+b,0) / count);
+          applyScoreCellStyle(minCell, Math.min(...values));
+        }
+      };
+      setStats('rnd', rndScores, 1);
+      setStats('game', gameScores, 0);
+      document.querySelector('#analysis-game-avg').textContent = gameScores.length ? (gameScores.reduce((a,b)=>a+b,0) / gameScores.length).toFixed(1) : '---.-';
+      const count = (predicate) => gameScores.filter(predicate).length;
+      document.querySelector('#analysis-perfect').textContent = String(perfectCount);
+      document.querySelector('#analysis-200').textContent = String(count(score => score >= 200));
+      document.querySelector('#analysis-190').textContent = String(count(score => score >= 190));
+      document.querySelector('#analysis-180').textContent = String(count(score => score >= 180));
+      document.querySelector('#analysis-170').textContent = String(count(score => score >= 170));
+      document.querySelector('#analysis-150').textContent = String(count(score => score < 150));
+    }
+
     function exportHistoryCsv() {
       if (!historyRecords.length) return;
       const csvCell = value => {
@@ -819,10 +1061,11 @@
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
       };
       const rows = [['G', '1R', '2R', '3R', '4R', '5R', '6R', '合計', 'avg.', '距離', '日時', '備考']];
-      historyRecords.forEach((record, index) => {
+      getVisibleHistoryRecords().forEach(entry => {
+        const record = entry.record;
         const summary = summarizeRounds(record.rounds);
         rows.push([
-          index + 1,
+          entry.originalIndex + 1,
           ...summary.ends.map((score, roundIndex) => record.rounds[roundIndex]?.length ? score : ''),
           summary.total,
           summary.average,
@@ -973,6 +1216,10 @@
     }
 
     function showHistory() {
+      // 履歴表へ戻るたびに標準状態（日付順・フィルターOFF・Sort OFF）へ戻す。
+      historyDistanceFilter = 'all';
+      historyTotalSortDescending = false;
+      closeHistoryDistanceMenu();
       shotEditUndoSnapshot = null;
       markCurrentRoundComplete();
       if (analysisMode) finishAnalysisMode();
@@ -1201,9 +1448,21 @@
       draw();
     }
 
+    function canRecordCurrentGame() {
+      const lastUsedRound = rounds.reduce((lastIndex, round, index) => round.length > 0 ? index : lastIndex, -1);
+      if (lastUsedRound < 0) return false;
+      // 最後に着矢点があるRnd.まで、各Rnd.が5本完成していること。
+      // その後ろに続く未着手のRnd.（0本）は記録を妨げない。
+      for (let index = 0; index <= lastUsedRound; index += 1) {
+        if (rounds[index].length !== 5) return false;
+      }
+      return true;
+    }
+
     function saveCurrentScore() {
-      if (!rounds.some(round => round.length)) {
-        alert('着矢点が記録されていません。');
+      if (!canRecordCurrentGame()) {
+        playSound('wrong');
+        alert('未完了のRoundがあります');
         return false;
       }
       const savedRounds = normalizeRoundsToL(rounds);
@@ -1850,6 +2109,7 @@
       clearRoundButton.disabled = analysisMode || browsingMode;
       clearAllButton.disabled = analysisMode || browsingMode;
       saveScoreButton.disabled = analysisMode || browsingMode;
+      saveScoreButton.setAttribute('aria-disabled', String(analysisMode || browsingMode || !canRecordCurrentGame()));
       distanceButton.disabled = analysisMode || browsingMode;
       drawRoundAnalysisLegend();
       drawCurrentRoundScore();
@@ -2202,6 +2462,12 @@
       }
     });
     saveScoreButton.addEventListener('click', () => {
+      if (analysisMode || browsingMode) return;
+      if (!canRecordCurrentGame()) {
+        playSound('wrong');
+        alert('未完了のRoundがあります');
+        return;
+      }
       const needsRecordingSound = !currentScoreMatchesHistory();
       if (saveCurrentScore() && needsRecordingSound) playSound('save');
     });
@@ -2221,7 +2487,9 @@
     });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
+        if (!historyAnalysisOverlay.hidden) closeHistoryAnalysis();
         closeDistanceMenu();
+        closeHistoryDistanceMenu();
         if (!noteDialog.hidden) closeNoteDialog();
       }
     });
@@ -2232,6 +2500,29 @@
     openHistoryButton.addEventListener('click', showHistory);
     historyTopButton.addEventListener('click', showHistory);
     historyBackButton.addEventListener('click', showBoard);
+    historyAnalysisButton.addEventListener('click', openHistoryAnalysis);
+    document.querySelector('#analysis-popup-back').addEventListener('click', closeHistoryAnalysis);
+    analysisDistanceButton.addEventListener('click', event => { event.stopPropagation(); if (analysisDistanceMenu.hidden) openAnalysisDistanceMenu(); else analysisDistanceMenu.hidden = true; });
+    historyAnalysisOverlay.addEventListener('click', event => { if (event.target === historyAnalysisOverlay) closeHistoryAnalysis(); });
+    document.addEventListener('click', event => { if (!event.target.closest('#analysis-distance-menu') && !event.target.closest('#analysis-distance-button')) analysisDistanceMenu.hidden = true; });
+    window.addEventListener('resize', () => { analysisDistanceMenu.hidden = true; });
+    historyDistanceHeader.classList.add('history-feature-header');
+    historyTotalHeader.classList.add('history-feature-header');
+    historyDistanceHeader.addEventListener('click', event => {
+      event.stopPropagation();
+      if (historyDistanceMenu.hidden) openHistoryDistanceMenu();
+      else closeHistoryDistanceMenu();
+    });
+    historyTotalHeader.addEventListener('click', () => {
+      historyTotalSortDescending = !historyTotalSortDescending;
+      closeHistoryDistanceMenu();
+      renderHistory();
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('#history-distance-menu') && !event.target.closest('#history-table thead th:nth-child(10)')) closeHistoryDistanceMenu();
+    });
+    window.addEventListener('resize', closeHistoryDistanceMenu);
+    document.querySelector('.history-table-wrap').addEventListener('scroll', closeHistoryDistanceMenu, {passive:true});
     historyUpdateButton.addEventListener('click', loadSelectedHistory);
     historyCsvButton.addEventListener('click', exportHistoryCsv);
     historyBackupButton.addEventListener('click', openBackupChoice);
