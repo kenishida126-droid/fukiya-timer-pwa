@@ -50,6 +50,9 @@
     #target .shot-mark, #target .shot-mark * { touch-action:none; }
     .current-round-score { position:relative; display:flex; justify-content:center; align-items:baseline; width:100%; height:1.15em; margin:0 auto; padding:0; font-size:clamp(18px,6vw,30px); line-height:1.15; font-weight:800; letter-spacing:.12em; white-space:nowrap; }
     .current-round-score .shots-group { position:static; display:inline-block; width:max-content; color:var(--ink); }
+    .current-round-score.no-shots { color:#c8c8c8; }
+    .current-round-score .round-label { font-family:system-ui, sans-serif; font-size:1em; font-weight:800; letter-spacing:normal; }
+    .current-round-score.has-shots .round-label { color:#0000ff; }
     .current-round-score .score-slot { display:inline; color:var(--ink); font-weight:800; }
     .current-round-score .score-slot.empty { color:#c8c8c8; }
     .current-round-score .score-slot.w-score { color:#c62828; }
@@ -130,8 +133,10 @@
     .backup-choice-actions #backup-choice-cancel { border-color:#777; background:#eee; color:#222; }
     .history-heading { position:relative; height:30px; margin:4px 0 3px; }
     .history-title { display:inline-block; text-align:left; margin:0; font-size:24px; line-height:30px; vertical-align:top; }
-    .history-filter-indicator { display:inline-block; width:9px; height:9px; margin:4px 0 0 3px; border-radius:50%; background:#e32636; vertical-align:top; animation:history-filter-blink .8s steps(2,start) infinite; }
-    .history-filter-indicator[hidden] { display:none; }
+    .history-filter-indicator { display:inline-block; position:relative; appearance:none; box-sizing:border-box; width:9px; height:9px; min-width:9px; margin:4px 0 0 3px; padding:0; border:0; border-radius:50%; background:transparent; vertical-align:top; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .history-filter-indicator::before { content:''; position:absolute; left:0; top:0; width:9px; height:9px; border-radius:50%; background:#e32636; visibility:hidden; }
+    .history-filter-indicator.active::before { visibility:visible; animation:history-filter-blink .8s steps(2,start) infinite; }
+    .history-filter-indicator::after { content:''; position:absolute; left:-11px; top:-11px; width:31px; height:31px; background:transparent; }
     @keyframes history-filter-blink { to { visibility:hidden; } }
     .history-overall-average { position:absolute; left:245px; bottom:0; color:#e32636; font-size:24px; line-height:30px; font-weight:800; white-space:nowrap; }
     .history-overall-average span { display:inline-block; width:46px; text-align:center; font-size:22px; line-height:30px; }
@@ -255,7 +260,7 @@
     /* 上部作業領域：タイトルから的盤面までを一体で拡縮・移動 */
     /* 上部領域の幅は従来のmain内幅を維持。左右の矢印を切らず、上下方向だけ境界でクリップする。 */
     #zoom-stage-shell { position:relative; width:100%; margin-left:0; overflow:visible; clip-path:inset(-24px -100vw 0 -100vw); }
-    #zoom-stage { position:absolute; top:0; left:0; width:100%; transform-origin:0 0; touch-action:pan-y pinch-zoom; will-change:transform; }
+    #zoom-stage { position:absolute; top:0; left:0; width:100%; transform-origin:0 0; touch-action:pan-x pan-y pinch-zoom; will-change:transform; }
     #zoom-stage .card { padding-bottom:0; }
     #zoom-stage-lower { padding-top:0; }
 
@@ -417,7 +422,7 @@
     </div>
     <div class="history-heading">
       <h2 class="history-title">スコア履歴表</h2>
-      <span id="history-filter-indicator" class="history-filter-indicator" aria-label="フィルターまたはSortが有効" hidden></span>
+      <button id="history-filter-indicator" class="history-filter-indicator" type="button" aria-label="Sort・フィルターを一括解除" title="Sort・フィルターを一括解除" hidden></button>
       <div class="history-overall-average"><small>avg.=</small><span id="history-overall-average">---</span></div>
     </div>
     <div class="history-table-wrap">
@@ -514,6 +519,7 @@
     const historyFilterIndicator = document.querySelector('#history-filter-indicator');
     let historyNoteSearchInput = null;
     let historyNoteFilter = {type:'all', value:''};
+    let historyNoteColorFilter = 'all';
     const historyDistanceMenu = document.querySelector('#history-distance-menu');
     let historyDistanceFilter = 'all';
     let historyTotalSortDescending = false;
@@ -832,6 +838,9 @@
       } else if (historyNoteFilter.type === 'contains') {
         visibleRecords = visibleRecords.filter(item => (item.record.note || '').includes(historyNoteFilter.value));
       }
+      if (historyNoteColorFilter !== 'all') {
+        visibleRecords = visibleRecords.filter(item => (item.record.noteColor || '#111111') === historyNoteColorFilter);
+      }
       if (historyTotalSortDescending) {
         // 合計点Sortの対象は6Rnd.すべて完成したGameのみ。
         // 6Rnd.未満または未完成Gameは、日付順のまま表の下部に残す。
@@ -925,9 +934,10 @@
       historyEmpty.hidden = visibleRecords.length > 0;
       document.querySelector('#history-table').hidden = false;
       historyDistanceHeader.classList.toggle('active', historyDistanceFilter !== 'all');
-      historyNoteHeader.classList.toggle('active', historyNoteFilter.type !== 'all');
-      historyNoteHeader.setAttribute('aria-label', historyNoteFilter.type === 'all' ? '備考でフィルター' : `備考フィルター：${historyNoteFilter.value}`);
-      historyFilterIndicator.hidden = historyDistanceFilter === 'all' && !historyTotalSortDescending && historyNoteFilter.type === 'all';
+      historyNoteHeader.classList.toggle('active', historyNoteFilter.type !== 'all' || historyNoteColorFilter !== 'all');
+      historyNoteHeader.setAttribute('aria-label', historyNoteFilter.type === 'all' && historyNoteColorFilter === 'all' ? '備考でフィルター' : `備考フィルター：${historyNoteColorFilter !== 'all' ? ({'#111111':'黒','#e32636':'赤','#0000ff':'青'}[historyNoteColorFilter] || '') : ''}${historyNoteFilter.type !== 'all' ? historyNoteFilter.value : ''}`);
+      historyFilterIndicator.hidden = false;
+      historyFilterIndicator.classList.toggle('active', historyDistanceFilter !== 'all' || historyTotalSortDescending || historyNoteFilter.type !== 'all' || historyNoteColorFilter !== 'all');
       historyTotalHeader.classList.toggle('active', historyTotalSortDescending);
       historyDistanceHeader.setAttribute('aria-label', historyDistanceFilter === 'all' ? '距離でフィルター' : `距離フィルター：${historyDistanceFilter}`);
       historyTotalHeader.setAttribute('aria-label', historyTotalSortDescending ? '合計点：降順。タップで解除' : '合計点で降順Sort');
@@ -978,15 +988,34 @@
 
     function openHistoryNoteMenu() {
       historyNoteMenu.replaceChildren();
-      const addOption = (label, type, value) => {
+      const addOption = (label, type, value, color = null) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'history-distance-option';
-        button.textContent = label;
-        button.setAttribute('aria-selected', String(historyNoteFilter.type === type && historyNoteFilter.value === value));
+        if (color) {
+          const swatch = document.createElement('span');
+          swatch.textContent = '■';
+          swatch.style.color = color;
+          swatch.style.marginRight = '7px';
+          button.append(swatch, document.createTextNode('色フィルター'));
+          button.setAttribute('aria-label', '色フィルター');
+          button.setAttribute('aria-selected', String(historyNoteColorFilter === color));
+        } else {
+          button.textContent = label;
+          button.setAttribute('aria-selected', String(historyNoteFilter.type === type && historyNoteFilter.value === value));
+        }
         button.addEventListener('click', event => {
           event.stopPropagation();
-          historyNoteFilter = {type, value};
+          if (type === 'all') {
+            historyNoteFilter = {type:'all', value:''};
+            historyNoteColorFilter = 'all';
+          } else if (type === 'color') {
+            historyNoteFilter = {type:'all', value:''};
+            historyNoteColorFilter = value;
+          } else {
+            historyNoteColorFilter = 'all';
+            historyNoteFilter = {type, value};
+          }
           closeHistoryNoteMenu();
           renderHistory();
         });
@@ -1010,6 +1039,9 @@
       });
       historyNoteMenu.append(search);
       addOption('すべて', 'all', '');
+      addOption('■', 'color', '#111111', '#111111');
+      addOption('■', 'color', '#e32636', '#e32636');
+      addOption('■', 'color', '#0000ff', '#0000ff');
       const notes = Array.from(new Set(historyRecords.map(record => record.note || '').filter(note => note.trim() !== ''))).slice(0, 10);
       notes.forEach(note => addOption(note, 'exact', note));
       const rect = historyNoteHeader.getBoundingClientRect();
@@ -1023,6 +1055,7 @@
 
     function applyHistoryNoteSearch() {
       const value = historyNoteSearchInput.value.trim();
+      historyNoteColorFilter = 'all';
       historyNoteFilter = value ? {type:'contains', value} : {type:'all', value:''};
       closeHistoryNoteMenu();
       renderHistory();
@@ -2007,8 +2040,14 @@
         return;
       }
       currentRoundScore.classList.remove('analysis-summary');
+      currentRoundScore.classList.toggle('no-shots', shots.length === 0);
+      currentRoundScore.classList.toggle('has-shots', shots.length > 0);
 
-      currentRoundScore.setAttribute('aria-label', '現Roundの得点');
+      currentRoundScore.setAttribute('aria-label', `Rnd.${currentRound + 1} 現Roundの得点`);
+      const roundLabel = document.createElement('span');
+      roundLabel.className = 'round-label';
+      roundLabel.textContent = `Rnd.${currentRound + 1}：`;
+      currentRoundScore.append(roundLabel);
       let total = 0;
       const shotsGroup = document.createElement('span');
       shotsGroup.className = 'shots-group';
@@ -2589,6 +2628,16 @@
     openHistoryButton.addEventListener('click', showHistory);
     historyTopButton.addEventListener('click', showHistory);
     historyBackButton.addEventListener('click', showBoard);
+    historyFilterIndicator.addEventListener('click', event => {
+      event.stopPropagation();
+      historyDistanceFilter = 'all';
+      historyTotalSortDescending = false;
+      historyNoteFilter = {type:'all', value:''};
+      historyNoteColorFilter = 'all';
+      closeHistoryDistanceMenu();
+      closeHistoryNoteMenu();
+      renderHistory();
+    });
     historyAnalysisButton.addEventListener('click', openHistoryAnalysis);
     document.querySelector('#analysis-popup-back').addEventListener('click', closeHistoryAnalysis);
     analysisDistanceButton.addEventListener('click', event => { event.stopPropagation(); if (analysisDistanceMenu.hidden) openAnalysisDistanceMenu(); else analysisDistanceMenu.hidden = true; });
@@ -2830,7 +2879,7 @@
       stage.style.transform = scale === 1 && tx === 0 && ty === 0
         ? 'none' : `translate3d(${tx}px,${ty}px,0) scale(${scale})`;
       shell.style.height = `${baseHeight}px`;
-      stage.style.touchAction = (zoomMode && scale > 1.0001) ? 'none' : 'pan-y pinch-zoom';
+      stage.style.touchAction = (zoomMode && scale > 1.0001) ? 'none' : 'pan-x pan-y pinch-zoom';
     }
     function distance(a,b) { return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
     function midpoint(a,b) { return {x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2}; }
