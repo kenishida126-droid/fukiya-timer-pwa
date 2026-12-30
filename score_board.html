@@ -1277,6 +1277,18 @@
                 input.dataset.committed = '0';
                 // 値を修正したら、その値に対する警告済み状態を解除。
                 delete input.dataset.invalidValue;
+                // 修正モードでは、入力欄の変更を即時に「未記録の変更」として扱う。
+                // iPhoneは最終RndでEnterを押さずに記録するため、
+                // 入力欄からフォーカスを移す前でも記録ボタンを有効にする。
+                if (!directDraft.isNew && historyEntryState === 'edit-input') {
+                  const original = directDraft.originalScores[roundIndex];
+                  const originalText = Number.isInteger(original) ? String(original) : '';
+                  const pendingChanged = input.value.trim() !== originalText;
+                  directDraft.changed = pendingChanged ||
+                    directDraft.scores.some((value, index) => index !== roundIndex && value !== directDraft.originalScores[index]) ||
+                    directDraft.distance !== directDraft.originalDistance;
+                  syncHistoryActionButtons();
+                }
               });
               input.addEventListener('keydown', event => {
                 if (event.key === 'Enter') { event.preventDefault(); finishDirectScoreInput(input, roundIndex, directDraft.isNew); }
