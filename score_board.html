@@ -883,8 +883,26 @@
     }
 
     function commitDirectEntry() {
-      if (directDraft && !directDraft.isNew && !directDraft.changed) return;
-      if (!directDraft || !directDraft.scores.some(Number.isInteger)) { playSound('wrong'); alert('1R以上の得点を入力してください'); return; }
+      if (!directDraft) return;
+      // iPhoneのテンキー右上のチェック（キーボードを閉じる操作）は
+      // Enterイベントを発生させない。そのため記録ボタンを押した時点で、
+      // 表示中の入力欄の値を明示的に検証・確定してから保存する。
+      const activeInput = historyRows.querySelector('.direct-score-input');
+      if (activeInput && Number.isInteger(directActiveRound)) {
+        const activeRaw = activeInput.value.trim();
+        // 新規入力では、直前までのRndが確定済みで現在欄が空なら、
+        // その空欄は「次のRndへ進む前の待機状態」。未入力として保存を妨げない。
+        // ただし、現在欄に数値が入っている場合は従来どおり検証・確定する。
+        const blankNextRound = directDraft.isNew && activeRaw === '' &&
+          directDraft.scores.some(Number.isInteger);
+        if (!blankNextRound && !finishDirectScoreInput(activeInput, directActiveRound, false, false)) {
+          activeInput.focus();
+          activeInput.select?.();
+          return;
+        }
+      }
+      if (!directDraft.isNew && !directDraft.changed) return;
+      if (!directDraft.scores.some(Number.isInteger)) { playSound('wrong'); alert('1R以上の得点を入力してください'); return; }
       const draft = directDraft;
       if (draft.isNew) {
         const record = {id:`${Date.now()}-${Math.random()}`, rounds:Array.from({length:6}, () => []), directScores:draft.scores.slice(), distance:draft.distance, date:formatHistoryDate(), note:'', noteColor:'#111111'};
