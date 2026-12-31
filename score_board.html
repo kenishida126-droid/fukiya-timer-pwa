@@ -606,6 +606,7 @@
     const BOARD_STATE_KEY = 'sportsFukiyaCurrentBoard.v1';
     const BACKUP_FORMAT = 'sports-fukiya-scoreboard-backup';
     let historyRecords = loadHistory();
+    renumberHistoryRecords();
     let deletedHistoryBackup = null;
     let pendingClearConfirmation = false;
     let backupImportMode = 'restore';
@@ -922,6 +923,7 @@
       if (draft.isNew) {
         const record = {id:`${Date.now()}-${Math.random()}`, rounds:Array.from({length:6}, () => []), directScores:draft.scores.slice(), distance:draft.distance, date:formatHistoryDate(), note:'', noteColor:'#111111'};
         historyRecords.push(record);
+        renumberHistoryRecords();
         selectedHistoryId = record.id;
       } else {
         const index = historyRecords.findIndex(record => record.id === draft.id);
@@ -1000,7 +1002,7 @@
         const oldDate = record.date || '';
         record.date = newDate;
         // 日付修正時は原本配列そのものを日付順に整列し、Game №の基準を統一する。
-        historyRecords.sort((a, b) => historyDateSortValue(a) - historyDateSortValue(b));
+        renumberHistoryRecords();
         if (!persistHistory()) {
           historyRecords = previousHistoryOrder;
           const originalRecord = historyRecords.find(item => item.id === record.id);
@@ -1151,6 +1153,12 @@
     function renderHistory() {
       historyRows.replaceChildren();
       const visibleRecords = getVisibleHistoryRecords();
+      // Game №はフィルター／合計Sortに左右されない日付順の通し番号とする。
+      // 表示用配列の originalIndex は保存配列の並びに依存するため、日付順順位を別途算出する。
+      const chronologicalRecords = historyRecords
+        .map((record, originalIndex) => ({record, originalIndex}))
+        .sort((a, b) => historyDateSortValue(a.record) - historyDateSortValue(b.record) || a.originalIndex - b.originalIndex);
+      const gameNumberById = new Map(chronologicalRecords.map((item, index) => [item.record.id, index + 1]));
       // avg.は履歴表に現在表示されているGameのうち、6Rnd.完成分を対象にした小計平均。
       // 距離・備考フィルターに追従し、合計Sortでは対象Gameが変わらないため平均値も変わらない。
       const visibleFullRoundRecords = visibleRecords
@@ -1179,8 +1187,8 @@
             // 備考・日時セルは専用の編集処理に任せ、行選択で先に再描画しない。
             if (tappedIndex === 10 || tappedIndex === 11) return;
             const isDirectRecord = Array.isArray(record.directScores);
-            // 通常Gameの距離セルは、行選択後の再タップで距離メニューを開く。
-            if (tappedIndex === 9 && !isDirectRecord) {
+            // 通常Game／直接入力Gameとも、行選択後の距離セル再タップで簡易修正する。
+            if (tappedIndex === 9) {
               if (selectedHistoryId !== record.id) {
                 selectedHistoryId = record.id;
                 historyEntryState = 'idle';
@@ -1255,7 +1263,7 @@
         }
         const directScores = (record && directDraft && !directDraft.isNew && record.id === directDraft.id) ? directDraft.scores : (record?.directScores || (isNewDraftRow ? directDraft.scores : null));
         const summary = record ? summarizeRounds(record.rounds, directScores) : (isNewDraftRow ? summarizeRounds([], directScores) : null);
-        const values = [record ? String(entry.originalIndex + 1) : (isNewDraftRow || historyEntryState === 'new-select' && index === visibleRecords.length ? String(historyRecords.length + 1) : ''), ...(summary ? summary.ends.map((score, roundIndex) => (Array.isArray(directScores) ? Number.isInteger(directScores[roundIndex]) : record.rounds[roundIndex]?.length) ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', (record || isNewDraftRow) ? (record?.distance || directDraft.distance || '10m') : '', record ? (record.date || '') : '', record ? (record.note || '') : ''];
+        const values = [record ? String(gameNumberById.get(record.id) ?? entry.originalIndex + 1) : (isNewDraftRow || historyEntryState === 'new-select' && index === visibleRecords.length ? String(historyRecords.length + 1) : ''), ...(summary ? summary.ends.map((score, roundIndex) => (Array.isArray(directScores) ? Number.isInteger(directScores[roundIndex]) : record.rounds[roundIndex]?.length) ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', (record || isNewDraftRow) ? (record?.distance || directDraft.distance || '10m') : '', record ? (record.date || '') : '', record ? (record.note || '') : ''];
         values.forEach((value, cellIndex) => {
           const cell = document.createElement('td');
           cell.textContent = value;
@@ -1742,6 +1750,7 @@
 
       const previousHistory = historyRecords;
       historyRecords = backup.historyRecords;
+      renumberHistoryRecords();
       if (!persistHistory()) {
         historyRecords = previousHistory;
         return;
@@ -1761,6 +1770,15 @@
       const date = new Date(Number(`20${year}`), Number(month) - 1, Number(day), Number(hour), Number(minute));
       if (date.getFullYear() !== Number(`20${year}`) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day) || date.getHours() !== Number(hour) || date.getMinutes() !== Number(minute)) return Number.MAX_SAFE_INTEGER;
       return date.getTime();
+    }
+
+    // Game №の基準となる履歴原本を、日時順に統一する。
+    // 同じ日時のGameは、並べ替え前の登録順を維持する。
+    function renumberHistoryRecords() {
+      historyRecords = historyRecords
+        .map((record, originalIndex) => ({record, originalIndex}))
+        .sort((a, b) => historyDateSortValue(a.record) - historyDateSortValue(b.record) || a.originalIndex - b.originalIndex)
+        .map(item => item.record);
     }
 
     async function mergeScoreBoardBackup(file) {
@@ -1796,6 +1814,7 @@
 
       const previousHistory = historyRecords;
       historyRecords = merged;
+      renumberHistoryRecords();
       if (!persistHistory()) {
         historyRecords = previousHistory;
         return;
@@ -1817,7 +1836,11 @@
     }
 
     function showHistory() {
-      selectedHistoryId = null;
+      // ScoreBoardに表示中のGame（editingHistoryId）を履歴表でもカレントにする。
+      // 対象レコードが存在しない新規Gameの場合だけ、選択なしで表示する。
+      selectedHistoryId = historyRecords.some(record => record.id === editingHistoryId)
+        ? editingHistoryId
+        : null;
       resetDirectEntryState();
       // 履歴表へ戻るたびに標準状態（日付順・フィルターOFF・Sort OFF）へ戻す。
       historyDistanceFilter = 'all';
@@ -2095,6 +2118,7 @@
         historyRecords.push(record);
         editingHistoryId = record.id;
       }
+      renumberHistoryRecords();
       if (persistHistory()) {
         shotEditUndoSnapshot = null;
         cancelShotEditButton.hidden = true;
