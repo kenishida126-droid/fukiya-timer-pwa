@@ -735,6 +735,33 @@
       } catch (_) { /* 自動復元用の保存に失敗しても入力は継続 */ }
     }
 
+    // 旧版で直接入力Gameに誤って保存された着矢点を、起動時にlocalStorageから除去する。
+    // 直接入力Gameは得点(directScores)だけを持ち、盤面(rounds)は常に空であるべき。
+    function cleanDirectInputBoardDebris() {
+      let historyChanged = false;
+      historyRecords.forEach(record => {
+        if (!Array.isArray(record.directScores)) return;
+        if (!Array.isArray(record.rounds) || record.rounds.some(round => Array.isArray(round) && round.length > 0)) {
+          record.rounds = Array.from({length:6}, () => []);
+          historyChanged = true;
+        }
+      });
+      if (historyChanged) persistHistory();
+
+      // 自動保存盤面が直接入力Gameを編集中としていた場合、その誤った着矢点も破棄する。
+      try {
+        const state = JSON.parse(localStorage.getItem(BOARD_STATE_KEY) || 'null');
+        if (!state || !Array.isArray(state.rounds)) return;
+        const linkedRecord = historyRecords.find(record => record.id === state.editingHistoryId);
+        if (!linkedRecord || !Array.isArray(linkedRecord.directScores)) return;
+        state.rounds = Array.from({length:6}, () => []);
+        state.currentRound = 0;
+        state.completedRounds = [];
+        state.editingHistoryId = null;
+        localStorage.setItem(BOARD_STATE_KEY, JSON.stringify(state));
+      } catch (_) { /* 読み取れない自動保存データには手を加えない */ }
+    }
+
     function restoreBoardState() {
       try {
         const state = JSON.parse(localStorage.getItem(BOARD_STATE_KEY) || 'null');
@@ -2119,11 +2146,12 @@
       const savedRounds = normalizeRoundsToL(rounds);
       if (editingHistoryId) {
         const index = historyRecords.findIndex(record => record.id === editingHistoryId);
-        if (index >= 0) {
+        if (index >= 0 && !Array.isArray(historyRecords[index].directScores)) {
           const existing = historyRecords[index];
           const date = isFullGame(existing.rounds) && isFullGame(savedRounds) ? (existing.date || formatHistoryDate()) : formatHistoryDate();
           historyRecords[index] = {...existing, rounds:savedRounds, distance:currentDistance, date, note:gameNote, noteColor:gameNoteColor};
         } else {
+          // 直接入力Gameに盤面を上書きしない。新しい通常Gameとして保存する。
           const record = {id:`${Date.now()}-${Math.random()}`, rounds:savedRounds, distance:currentDistance, date:formatHistoryDate(), note:gameNote, noteColor:gameNoteColor};
           historyRecords.push(record);
           editingHistoryId = record.id;
@@ -2173,7 +2201,11 @@
       if (!saveCurrentScore()) return;
       if (needsRecordingSound) playSound('save');
       const currentIndex = historyRecords.findIndex(record => record.id === editingHistoryId);
-      const nextRecord = currentIndex >= 0 ? historyRecords[currentIndex + 1] : null;
+      // 「次のGameへ」は盤面を持つ通常Gameだけを対象にする。
+      // 直接入力GameはRnd.盤面が存在しないため、進行先として読み込まない。
+      const nextRecord = currentIndex >= 0
+        ? historyRecords.slice(currentIndex + 1).find(record => !Array.isArray(record.directScores))
+        : null;
       if (nextRecord) {
         selectedHistoryId = nextRecord.id;
         loadSelectedHistory();
@@ -3266,6 +3298,7 @@
       persistBoardState();
     });
     window.addEventListener('resize', syncMarkerSizeControl);
+    cleanDirectInputBoardDebris();
     restoreBoardState();
     updateScoreSource();
     draw();
