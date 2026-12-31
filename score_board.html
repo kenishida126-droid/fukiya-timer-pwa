@@ -975,47 +975,62 @@
         input.setSelectionRange(cursor, cursor);
       });
 
-      input.addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          renderHistory();
-          return;
-        }
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
+      let finished = false;
+      const commitDateEdit = () => {
+        if (finished) return true;
         const newDate = input.value.trim();
         if (!/^\d{6}-\d{4}$/.test(newDate)) {
           playSound('wrong');
           alert('日時は yymmdd-hhmm の形式で入力してください。');
           input.focus();
           input.setSelectionRange(0, input.value.length);
-          return;
+          return false;
         }
         if (!isValidHistoryDate(newDate)) {
           playSound('wrong');
           alert('存在しない日時、または未来の日時は登録できません。');
           input.focus();
           input.setSelectionRange(0, input.value.length);
-          return;
+          return false;
         }
         const previousHistoryOrder = historyRecords.slice();
         const oldDate = record.date || '';
         record.date = newDate;
-        // 日付修正時は原本配列そのものを日付順に整列し、Game №の基準を統一する。
+        // 日時セルからフォーカスが外れた場合も確定し、Game №を再整列する。
         renumberHistoryRecords();
         if (!persistHistory()) {
           historyRecords = previousHistoryOrder;
           const originalRecord = historyRecords.find(item => item.id === record.id);
           if (originalRecord) originalRecord.date = oldDate;
+          finished = true;
           renderHistory();
-          return;
+          return false;
         }
+        finished = true;
         if (editingHistoryId === record.id) {
           updateScoreSource();
           updateSaveButtonLabel();
           persistBoardState();
         }
-        renderHistory();
+        // blur時は入力欄だけを閉じる。次のセルタップ処理はそのまま継続できる。
+        cell.textContent = newDate;
+        return true;
+      };
+
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          finished = true;
+          renderHistory();
+          return;
+        }
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        if (commitDateEdit()) renderHistory();
+      });
+      // iPhoneのソフトウェアキーボードにはEnterがないため、別セルへの移動で確定する。
+      input.addEventListener('blur', () => {
+        commitDateEdit();
       });
     }
 
