@@ -176,7 +176,7 @@
     .analysis-stats td.total-perfect { background:linear-gradient(180deg,#fff6a5 0%,#ffd700 48%,#fff0a0 100%); color:#e32636; font-weight:900; }
     .analysis-stats td.total-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; font-weight:900; }
     .analysis-stats td.total-under150 { background:#111; color:#fff; font-weight:800; }
-    #analysis-distance-button { position:relative; display:block; width:100%; min-width:0; height:100%; padding:6px 2px; border:0; border-radius:0; background:#e4e9f2; color:#111; font:inherit; font-weight:800; text-align:center; }
+    #analysis-distance-button { position:relative; display:block; width:100%; min-width:0; height:100%; padding:6px 2px; border:0; border-radius:0; background:#ADE0EE; color:#111; font:inherit; font-weight:800; text-align:center; }
     #analysis-distance-button::before { content:"◤"; position:absolute; top:0; left:2px; color:#557b4a; font-size:10px; line-height:1; }
     #analysis-distance-button.active { background:#fff2a8; color:#c62828; }
     #analysis-distance-button.active::before { color:#c62828; }
@@ -1199,6 +1199,42 @@
 
     let historyTouchStart = null;
     let historySuppressClickUntil = 0;
+    let historyBlockSyntheticClick = false;
+
+    // 直接入力では、列の種類に関係なく「現在のRndセルから別セルへ
+    // 移動した時点」で入力値を確定する。列番号ごとの例外判定は行わない。
+    // 新規入力の空欄（次Rndへの待機状態を含む）は未入力としてそのまま移動可能。
+    function commitDirectScoreOnCellExit(event, targetCell) {
+      if (event?.type === 'click' && Date.now() < historySuppressClickUntil) return true;
+      const input = historyRows.querySelector('.direct-score-input');
+      if (!input || !directDraft || !Number.isInteger(directActiveRound)) return true;
+      const currentCell = input.closest('td');
+      if (!currentCell || !targetCell || currentCell === targetCell) return true;
+      const raw = input.value.trim();
+      const blankNewInput = directDraft.isNew && raw === '';
+      if (blankNewInput) return true;
+      if (!finishDirectScoreInput(input, directActiveRound, false, false)) {
+        event?.preventDefault?.();
+        event?.stopImmediatePropagation?.();
+        input.focus();
+        input.select?.();
+        return false;
+      }
+      return true;
+    }
+
+    // PC clickはセル個別ハンドラーより先に確定処理を行う。
+    historyRows.addEventListener('click', event => {
+      if (Date.now() < historySuppressClickUntil && historyBlockSyntheticClick) {
+        historyBlockSyntheticClick = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      const cell = event.target.closest?.('td');
+      if (cell) commitDirectScoreOnCellExit(event, cell);
+    }, {capture:true});
+
     historyRows.addEventListener('touchstart', event => {
       const touch = event.changedTouches && event.changedTouches[0];
       const target = event.target;
@@ -1222,6 +1258,11 @@
       if (!saved || !touch || !saved.row.isConnected) return;
       if (Math.hypot(touch.clientX - saved.x, touch.clientY - saved.y) > 14) return;
       historySuppressClickUntil = Date.now() + 1000;
+      if (!commitDirectScoreOnCellExit(event, saved.cell)) {
+        historyBlockSyntheticClick = true;
+        return;
+      }
+      historyBlockSyntheticClick = false;
       saved.row.__historyTapCallback(event, saved.cell);
     }, {capture:true, passive:true});
 
@@ -1358,6 +1399,9 @@
               focusDirectScoreInput();
               return;
             }
+            // 直接入力Gameの編集中にRnd以外のセルへ移動した場合は、
+            // 共通処理で現Rndを確定済み。編集状態とdraftを維持する。
+            if (isDirectRecord && selectedHistoryId === record.id && historyEntryState === 'edit-input' && directDraft?.id === record.id) return;
             selectedHistoryId = record.id;
             historyEntryState = isDirectRecord ? 'edit-select' : 'idle';
             directDraft = null;
@@ -1369,15 +1413,16 @@
           bindHistoryTap(row, (event, tapTarget) => {
             const tappedCell = tapTarget?.closest?.('td') || (tapTarget?.tagName === 'TD' ? tapTarget : null);
             const tappedIndex = tappedCell ? Array.prototype.indexOf.call(row.cells, tappedCell) : -1;
-            // 新規直接入力中の日時・備考セルは、それぞれの専用編集処理に任せる。
-            // Android/iPhoneではtouchend側の行タップ判定がclickより先に動くため、
-            // ここでnew-selectへ戻すとdirectDraftが破棄され、入力値が全消去される。
-            if (directDraft?.isNew && historyEntryState === 'new-input' && (tappedIndex === 10 || tappedIndex === 11)) return;
+            // 新規直接入力中は、列の種類にかかわらずセル移動時に
+            // 共通capture処理で現Rndを確定する。ここではdraftを破棄しない。
+            if (directDraft?.isNew && historyEntryState === 'new-input' && (tappedIndex === 0 || tappedIndex === 7 || tappedIndex === 8 || tappedIndex === 9 || tappedIndex === 10 || tappedIndex === 11)) return;
             // 新規直接入力中は、直後のRndセルをタップすると現在値を確定して次へ進む。
             if (directDraft?.isNew && historyEntryState === 'new-input' && tappedIndex >= 1 && tappedIndex <= 6) {
               const tappedRound = tappedIndex - 1;
               const currentRound = directActiveRound;
               if (tappedRound === currentRound) {
+                // いったん別列へ移動して確定済みでも、同じRndセルを再タップすれば再編集できる。
+                if (!historyRows.querySelector('.direct-score-input')) renderHistory();
                 focusDirectScoreInput();
                 return;
               }
@@ -1536,12 +1581,6 @@
             cell.addEventListener('click', event => {
               event.stopPropagation();
               if (isDirectDraftRow) {
-                const activeInput = historyRows.querySelector('.direct-score-input');
-                if (activeInput && Number.isInteger(directActiveRound)) {
-                  const raw = activeInput.value.trim();
-                  const blankNewRound = directDraft.isNew && raw === '';
-                  if (!blankNewRound && !finishDirectScoreInput(activeInput, directActiveRound, false, false)) { activeInput.focus(); return; }
-                }
                 openNoteDialog(null, true);
               } else if (selectedHistoryId === record.id) openNoteDialog(record);
               else {
@@ -1556,12 +1595,6 @@
               event.stopPropagation();
               if (cell.querySelector('input')) return;
               if (isDirectDraftRow) {
-                const activeInput = historyRows.querySelector('.direct-score-input');
-                if (activeInput && Number.isInteger(directActiveRound)) {
-                  const raw = activeInput.value.trim();
-                  const blankNewRound = directDraft.isNew && raw === '';
-                  if (!blankNewRound && !finishDirectScoreInput(activeInput, directActiveRound, false, false)) { activeInput.focus(); return; }
-                }
                 beginDirectDraftDateEdit(cell);
                 return;
               }
