@@ -1020,22 +1020,27 @@
         input.setSelectionRange(cursor, cursor);
       });
       let finished = false;
-      let invalidWarningShown = false;
-      const commit = () => {
+      // Android/iPhoneではEnter・キーボード終了・blurが連続することがある。
+      // 警告済みの値を記録し、同じ不正値ではイベント回数に関係なく一度だけ警告する。
+      let invalidWarningValue = null;
+      const commit = (fromEnter = false) => {
         if (finished) return true;
         const value = input.value.trim();
         if (!/^\d{6}-\d{4}$/.test(value) || !isValidHistoryDate(value)) {
-          // Enter後にblurも発生するため、同じ不正値で警告を重ねない。
-          // 警告を閉じたら入力欄へ戻し、値を修正できる状態を維持する。
-          if (!invalidWarningShown) {
-            invalidWarningShown = true;
+          if (invalidWarningValue !== value) {
+            invalidWarningValue = value;
             playSound('wrong');
             alert('日時は yymmdd-hhmm の形式で、存在する過去の日時を入力してください。');
           }
-          input.focus();
-          input.setSelectionRange(0, input.value.length);
+          // blur時に再focusするとモバイルのキーボード／blurが再発火するため、
+          // Enter操作のときだけ入力欄へ戻す。blur時は値を残して終了する。
+          if (fromEnter) {
+            input.focus();
+            input.setSelectionRange(0, input.value.length);
+          }
           return false;
         }
+        invalidWarningValue = null;
         directDraft.date = value;
         updateDirectDraftChanged();
         syncHistoryActionButtons();
@@ -1052,10 +1057,10 @@
         }
         if (event.key === 'Enter') {
           event.preventDefault();
-          commit();
+          commit(true);
         }
       });
-      input.addEventListener('blur', commit);
+      input.addEventListener('blur', () => commit(false));
     }
 
     function isValidHistoryDate(value) {
@@ -1095,23 +1100,26 @@
       });
 
       let finished = false;
-      const commitDateEdit = () => {
+      let invalidWarningValue = null;
+      const commitDateEdit = (fromEnter = false) => {
         if (finished) return true;
         const newDate = input.value.trim();
-        if (!/^\d{6}-\d{4}$/.test(newDate)) {
-          playSound('wrong');
-          alert('日時は yymmdd-hhmm の形式で入力してください。');
-          input.focus();
-          input.setSelectionRange(0, input.value.length);
+        let warning = '';
+        if (!/^\d{6}-\d{4}$/.test(newDate)) warning = '日時は yymmdd-hhmm の形式で入力してください。';
+        else if (!isValidHistoryDate(newDate)) warning = '存在しない日時、または未来の日時は登録できません。';
+        if (warning) {
+          if (invalidWarningValue !== newDate) {
+            invalidWarningValue = newDate;
+            playSound('wrong');
+            alert(warning);
+          }
+          if (fromEnter) {
+            input.focus();
+            input.setSelectionRange(0, input.value.length);
+          }
           return false;
         }
-        if (!isValidHistoryDate(newDate)) {
-          playSound('wrong');
-          alert('存在しない日時、または未来の日時は登録できません。');
-          input.focus();
-          input.setSelectionRange(0, input.value.length);
-          return false;
-        }
+        invalidWarningValue = null;
         const previousHistoryOrder = historyRecords.slice();
         const oldDate = record.date || '';
         record.date = newDate;
@@ -1145,11 +1153,11 @@
         }
         if (event.key !== 'Enter') return;
         event.preventDefault();
-        if (commitDateEdit()) renderHistory();
+        if (commitDateEdit(true)) renderHistory();
       });
       // iPhoneのソフトウェアキーボードにはEnterがないため、別セルへの移動で確定する。
       input.addEventListener('blur', () => {
-        commitDateEdit();
+        commitDateEdit(false);
       });
     }
 
@@ -1361,7 +1369,10 @@
           bindHistoryTap(row, (event, tapTarget) => {
             const tappedCell = tapTarget?.closest?.('td') || (tapTarget?.tagName === 'TD' ? tapTarget : null);
             const tappedIndex = tappedCell ? Array.prototype.indexOf.call(row.cells, tappedCell) : -1;
-            // 未入力Game行は、日時・備考を含め、どのセルをタップしても選択対象とする。
+            // 新規直接入力中の日時・備考セルは、それぞれの専用編集処理に任せる。
+            // Android/iPhoneではtouchend側の行タップ判定がclickより先に動くため、
+            // ここでnew-selectへ戻すとdirectDraftが破棄され、入力値が全消去される。
+            if (directDraft?.isNew && historyEntryState === 'new-input' && (tappedIndex === 10 || tappedIndex === 11)) return;
             // 新規直接入力中は、直後のRndセルをタップすると現在値を確定して次へ進む。
             if (directDraft?.isNew && historyEntryState === 'new-input' && tappedIndex >= 1 && tappedIndex <= 6) {
               const tappedRound = tappedIndex - 1;
