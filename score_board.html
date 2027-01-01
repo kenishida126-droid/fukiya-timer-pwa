@@ -161,6 +161,7 @@
     .history-analysis-overlay { position:fixed; z-index:2500; inset:0; display:grid; place-items:center; padding:12px; background:rgba(0,0,0,.48); }
     .history-analysis-overlay[hidden] { display:none; }
     .history-analysis-panel { width:min(560px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:12px 12px 14px; border:2px solid #e32636; border-radius:12px; background:#fff; box-shadow:0 8px 28px #0005; }
+    .analysis-date-range { margin:0 0 7px; text-align:center; font-family:inherit; font-size:clamp(18px,4.8vw,24px); line-height:1.2; font-weight:800; color:#111; }
     .analysis-stats { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(16px,4.1vw,21px); }
     .analysis-stats th,.analysis-stats td { border:1px solid #438b35; padding:5px 1px; text-align:center; white-space:nowrap; }
     .analysis-stats thead th { background:#dcefd5; color:#111; font-weight:800; }
@@ -253,7 +254,7 @@
     #score-rows tr.selected td.score-end-silver, #score-rows tr:active td.score-end-silver { background:linear-gradient(180deg,#fff 0%,#c7cbd0 48%,#f5f5f5 100%); color:#e32636; }
     #score-rows tr.selected td.score-end-under25, #score-rows tr:active td.score-end-under25 { background:#111; color:#fff; }
     #score-table tfoot td.note-cell { padding:9px 5px; text-align:left; font-size:clamp(14px,5.0vw,24px); line-height:clamp(22px,7.2vw,36px); font-weight:600; background:#e7f0e2; cursor:pointer; overflow:hidden; }
-    .note-label { margin-right:8px; }
+    .note-label { margin-right:8px; color:#999999; }
     #note-summary { display:inline-block; width:calc(100% - 72px); max-width:calc(100% - 72px); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
     .note-dialog { position:fixed; z-index:1000; inset:0; display:grid; place-items:start center; overflow-y:auto; padding:max(74px,calc(env(safe-area-inset-top) + 66px)) 18px 18px; background:#0008; }
     .note-dialog[hidden] { display:none; }
@@ -290,7 +291,7 @@
     <div id="zoom-stage-shell">
       <div id="zoom-stage">
     <header>
-      <div class="credit">ver.3.0　by Ken.Ishida</div>
+      <div class="credit">ver.3.1　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -456,6 +457,7 @@
     <div id="history-note-menu" class="history-distance-menu" role="menu" hidden></div>
     <div id="history-analysis-overlay" class="history-analysis-overlay" hidden>
       <section class="history-analysis-panel" role="dialog" aria-modal="true" aria-label="スコア分析">
+        <div id="analysis-date-range" class="analysis-date-range">--/--/-- ～ --/--/--</div>
         <table class="analysis-stats" aria-label="Rnd・Game分析">
           <thead><tr><th><button id="analysis-distance-button" type="button" aria-label="距離フィルター">range</button></th><th>max.</th><th>avg.</th><th>min.</th></tr></thead>
           <tbody>
@@ -659,8 +661,14 @@
       noteCell.setAttribute('aria-label', gameNote ? `Note: ${gameNote}` : 'Noteを編集');
     }
 
-    function openNoteDialog(record = null) {
-      if (record) {
+    let noteEditingDirectDraft = false;
+    function openNoteDialog(record = null, editDirectDraft = false) {
+      noteEditingDirectDraft = Boolean(editDirectDraft);
+      if (editDirectDraft && directDraft) {
+        noteEditingHistoryId = null;
+        noteInput.value = directDraft.note || '';
+        noteInput.style.color = ['#111111', '#e32636', '#0000ff'].includes(directDraft.noteColor) ? directDraft.noteColor : '#111111';
+      } else if (record) {
         noteEditingHistoryId = record.id;
         noteInput.value = record.note || '';
         noteInput.style.color = ['#111111', '#e32636', '#0000ff'].includes(record.noteColor) ? record.noteColor : '#111111';
@@ -678,9 +686,19 @@
       noteDialog.hidden = true;
       noteInput.blur();
       noteEditingHistoryId = null;
+      noteEditingDirectDraft = false;
     }
 
     function commitNote(color) {
+      if (noteEditingDirectDraft && directDraft) {
+        directDraft.note = noteInput.value;
+        directDraft.noteColor = color;
+        updateDirectDraftChanged();
+        closeNoteDialog();
+        renderHistory();
+        if (Number.isInteger(directActiveRound)) focusDirectScoreInput();
+        return;
+      }
       if (noteEditingHistoryId) {
         const record = historyRecords.find(item => item.id === noteEditingHistoryId);
         if (!record) { closeNoteDialog(); return; }
@@ -834,9 +852,20 @@
       syncHistoryActionButtons();
     }
 
+    function updateDirectDraftChanged() {
+      if (!directDraft) return;
+      directDraft.changed = directDraft.isNew ||
+        directDraft.scores.some((value,index) => value !== directDraft.originalScores[index]) ||
+        directDraft.distance !== directDraft.originalDistance ||
+        directDraft.date !== directDraft.originalDate ||
+        directDraft.note !== directDraft.originalNote ||
+        directDraft.noteColor !== directDraft.originalNoteColor;
+    }
+
     function beginNewDirectEntry() {
       const lastDistance = historyRecords.length ? (historyRecords[historyRecords.length - 1].distance || '10m') : '10m';
-      directDraft = {isNew:true, id:null, scores:Array(6).fill(null), distance:lastDistance, originalScores:null, changed:false};
+      const nowDate = formatHistoryDate();
+      directDraft = {isNew:true, id:null, scores:Array(6).fill(null), distance:lastDistance, date:nowDate, note:'', noteColor:'#111111', originalScores:null, originalDistance:lastDistance, originalDate:nowDate, originalNote:'', originalNoteColor:'#111111', changed:false};
       historyEntryState = 'new-input';
       directActiveRound = 0;
       renderHistory();
@@ -845,7 +874,7 @@
 
     function beginDirectEdit(record) {
       directInputInvalid = false;
-      directDraft = {isNew:false, id:record.id, scores:Array.from({length:6}, (_,i) => Number.isInteger(record.directScores?.[i]) ? record.directScores[i] : null), distance:record.distance || '10m', originalDistance:record.distance || '10m', originalScores:Array.from({length:6}, (_,i) => Number.isInteger(record.directScores?.[i]) ? record.directScores[i] : null), changed:false};
+      directDraft = {isNew:false, id:record.id, scores:Array.from({length:6}, (_,i) => Number.isInteger(record.directScores?.[i]) ? record.directScores[i] : null), distance:record.distance || '10m', originalDistance:record.distance || '10m', date:record.date || formatHistoryDate(), originalDate:record.date || formatHistoryDate(), note:record.note || '', originalNote:record.note || '', noteColor:record.noteColor || '#111111', originalNoteColor:record.noteColor || '#111111', originalScores:Array.from({length:6}, (_,i) => Number.isInteger(record.directScores?.[i]) ? record.directScores[i] : null), changed:false};
       historyEntryState = 'edit-input';
       directActiveRound = null;
       renderHistory();
@@ -880,7 +909,7 @@
       if (input.dataset.committed === '1') return true;
       input.dataset.committed = '1';
       directDraft.scores[roundIndex] = score;
-      directDraft.changed = directDraft.isNew || directDraft.scores.some((value,index) => value !== directDraft.originalScores[index]) || directDraft.distance !== directDraft.originalDistance;
+      updateDirectDraftChanged();
       if (moveNext && roundIndex < 5) directActiveRound = roundIndex + 1;
       else if (redraw) directActiveRound = null;
       if (redraw) {
@@ -948,14 +977,14 @@
       if (!directDraft.scores.some(Number.isInteger)) { playSound('wrong'); alert('1R以上の得点を入力してください'); return; }
       const draft = directDraft;
       if (draft.isNew) {
-        const record = {id:`${Date.now()}-${Math.random()}`, rounds:Array.from({length:6}, () => []), directScores:draft.scores.slice(), distance:draft.distance, date:formatHistoryDate(), note:'', noteColor:'#111111'};
+        const record = {id:`${Date.now()}-${Math.random()}`, rounds:Array.from({length:6}, () => []), directScores:draft.scores.slice(), distance:draft.distance, date:draft.date || formatHistoryDate(), note:draft.note || '', noteColor:draft.noteColor || '#111111'};
         historyRecords.push(record);
         renumberHistoryRecords();
         selectedHistoryId = record.id;
       } else {
         const index = historyRecords.findIndex(record => record.id === draft.id);
         if (index < 0) { resetDirectEntryState(); renderHistory(); return; }
-        historyRecords[index] = {...historyRecords[index], directScores:draft.scores.slice(), distance:draft.distance};
+        historyRecords[index] = {...historyRecords[index], directScores:draft.scores.slice(), distance:draft.distance, date:draft.date || historyRecords[index].date, note:draft.note || '', noteColor:draft.noteColor || '#111111'};
         selectedHistoryId = draft.id;
       }
       if (!persistHistory()) return;
@@ -965,6 +994,69 @@
       renderHistory();
     }
 
+
+    function beginDirectDraftDateEdit(cell) {
+      if (!directDraft) return;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'history-date-input';
+      input.value = directDraft.date || formatHistoryDate();
+      input.maxLength = 11;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.inputMode = 'numeric';
+      input.pattern = '[0-9]*';
+      input.setAttribute('aria-label', '日時 yymmdd-hhmm');
+      input.setAttribute('enterkeyhint', 'done');
+      cell.replaceChildren(input);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.addEventListener('input', () => {
+        invalidWarningShown = false;
+        const digitsBeforeCursor = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length;
+        const digits = input.value.replace(/\D/g, '').slice(0, 10);
+        input.value = digits.length >= 6 ? `${digits.slice(0, 6)}-${digits.slice(6)}` : digits;
+        const cursor = Math.min(input.value.length, digitsBeforeCursor + (digitsBeforeCursor >= 6 ? 1 : 0));
+        input.setSelectionRange(cursor, cursor);
+      });
+      let finished = false;
+      let invalidWarningShown = false;
+      const commit = () => {
+        if (finished) return true;
+        const value = input.value.trim();
+        if (!/^\d{6}-\d{4}$/.test(value) || !isValidHistoryDate(value)) {
+          // Enter後にblurも発生するため、同じ不正値で警告を重ねない。
+          // 警告を閉じたら入力欄へ戻し、値を修正できる状態を維持する。
+          if (!invalidWarningShown) {
+            invalidWarningShown = true;
+            playSound('wrong');
+            alert('日時は yymmdd-hhmm の形式で、存在する過去の日時を入力してください。');
+          }
+          input.focus();
+          input.setSelectionRange(0, input.value.length);
+          return false;
+        }
+        directDraft.date = value;
+        updateDirectDraftChanged();
+        syncHistoryActionButtons();
+        finished = true;
+        cell.textContent = value;
+        return true;
+      };
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          finished = true;
+          cell.textContent = directDraft.date || '';
+          return;
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commit();
+        }
+      });
+      input.addEventListener('blur', commit);
+    }
 
     function isValidHistoryDate(value) {
       if (!/^\d{6}-\d{4}$/.test(value)) return false;
@@ -1269,6 +1361,7 @@
           bindHistoryTap(row, (event, tapTarget) => {
             const tappedCell = tapTarget?.closest?.('td') || (tapTarget?.tagName === 'TD' ? tapTarget : null);
             const tappedIndex = tappedCell ? Array.prototype.indexOf.call(row.cells, tappedCell) : -1;
+            // 未入力Game行は、日時・備考を含め、どのセルをタップしても選択対象とする。
             // 新規直接入力中は、直後のRndセルをタップすると現在値を確定して次へ進む。
             if (directDraft?.isNew && historyEntryState === 'new-input' && tappedIndex >= 1 && tappedIndex <= 6) {
               const tappedRound = tappedIndex - 1;
@@ -1305,7 +1398,8 @@
         }
         const directScores = (record && directDraft && !directDraft.isNew && record.id === directDraft.id) ? directDraft.scores : (record?.directScores || (isNewDraftRow ? directDraft.scores : null));
         const summary = record ? summarizeRounds(record.rounds, directScores) : (isNewDraftRow ? summarizeRounds([], directScores) : null);
-        const values = [record ? String(gameNumberById.get(record.id) ?? entry.originalIndex + 1) : (isNewDraftRow || historyEntryState === 'new-select' && index === visibleRecords.length ? String(historyRecords.length + 1) : ''), ...(summary ? summary.ends.map((score, roundIndex) => (Array.isArray(directScores) ? Number.isInteger(directScores[roundIndex]) : record.rounds[roundIndex]?.length) ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', (record || isNewDraftRow) ? (record?.distance || directDraft.distance || '10m') : '', record ? (record.date || '') : '', record ? (record.note || '') : ''];
+        const isDirectDraftRow = Boolean(directDraft && ((directDraft.isNew && isNewDraftRow) || (!directDraft.isNew && record?.id === directDraft.id)) && historyEntryState.endsWith('input'));
+        const values = [record ? String(gameNumberById.get(record.id) ?? entry.originalIndex + 1) : (isNewDraftRow || historyEntryState === 'new-select' && index === visibleRecords.length ? String(historyRecords.length + 1) : ''), ...(summary ? summary.ends.map((score, roundIndex) => (Array.isArray(directScores) ? Number.isInteger(directScores[roundIndex]) : record.rounds[roundIndex]?.length) ? String(score) : '') : ['', '', '', '', '', '']), summary ? String(summary.total) : '', summary ? summary.average : '', (record || isNewDraftRow) ? (isDirectDraftRow ? directDraft.distance : (record?.distance || directDraft.distance || '10m')) : '', isDirectDraftRow ? directDraft.date : (record ? (record.date || '') : ''), isDirectDraftRow ? directDraft.note : (record ? (record.note || '') : '')];
         values.forEach((value, cellIndex) => {
           const cell = document.createElement('td');
           cell.textContent = value;
@@ -1336,7 +1430,10 @@
                   const pendingChanged = input.value.trim() !== originalText;
                   directDraft.changed = pendingChanged ||
                     directDraft.scores.some((value, index) => index !== roundIndex && value !== directDraft.originalScores[index]) ||
-                    directDraft.distance !== directDraft.originalDistance;
+                    directDraft.distance !== directDraft.originalDistance ||
+                    directDraft.date !== directDraft.originalDate ||
+                    directDraft.note !== directDraft.originalNote ||
+                    directDraft.noteColor !== directDraft.originalNoteColor;
                   syncHistoryActionButtons();
                 }
               });
@@ -1376,7 +1473,7 @@
                 event.stopPropagation();
                 if (!directDraft) return;
                 directDraft.distance = distance;
-                directDraft.changed = directDraft.isNew || directDraft.scores.some((value,index) => value !== directDraft.originalScores[index]) || directDraft.distance !== directDraft.originalDistance;
+                updateDirectDraftChanged();
                 trigger.textContent = distance;
                 trigger.setAttribute('aria-expanded', 'false');
                 menu.hidden = true;
@@ -1419,13 +1516,23 @@
             else if (totalScore < 150) cell.classList.add('total-under150');
           }
           if (cellIndex === 8) cell.classList.add('avg-cell');
-          if (cellIndex === 11 && record) {
+          if (cellIndex === 11 && (record || isDirectDraftRow)) {
             cell.classList.add('history-note-cell');
-            cell.style.color = ['#111111', '#e32636', '#0000ff'].includes(record.noteColor) ? record.noteColor : '#111111';
-            cell.title = record.note || '';
+            const noteText = isDirectDraftRow ? directDraft.note : (record.note || '');
+            const noteColor = isDirectDraftRow ? directDraft.noteColor : record.noteColor;
+            cell.style.color = ['#111111', '#e32636', '#0000ff'].includes(noteColor) ? noteColor : '#111111';
+            cell.title = noteText;
             cell.addEventListener('click', event => {
               event.stopPropagation();
-              if (selectedHistoryId === record.id) openNoteDialog(record);
+              if (isDirectDraftRow) {
+                const activeInput = historyRows.querySelector('.direct-score-input');
+                if (activeInput && Number.isInteger(directActiveRound)) {
+                  const raw = activeInput.value.trim();
+                  const blankNewRound = directDraft.isNew && raw === '';
+                  if (!blankNewRound && !finishDirectScoreInput(activeInput, directActiveRound, false, false)) { activeInput.focus(); return; }
+                }
+                openNoteDialog(null, true);
+              } else if (selectedHistoryId === record.id) openNoteDialog(record);
               else {
                 selectedHistoryId = record.id;
                 historyEntryState = Array.isArray(record.directScores) ? 'edit-select' : 'idle';
@@ -1433,10 +1540,20 @@
               }
             });
           }
-          if (cellIndex === 10 && record) {
+          if (cellIndex === 10 && (record || isDirectDraftRow)) {
             cell.addEventListener('click', event => {
               event.stopPropagation();
               if (cell.querySelector('input')) return;
+              if (isDirectDraftRow) {
+                const activeInput = historyRows.querySelector('.direct-score-input');
+                if (activeInput && Number.isInteger(directActiveRound)) {
+                  const raw = activeInput.value.trim();
+                  const blankNewRound = directDraft.isNew && raw === '';
+                  if (!blankNewRound && !finishDirectScoreInput(activeInput, directActiveRound, false, false)) { activeInput.focus(); return; }
+                }
+                beginDirectDraftDateEdit(cell);
+                return;
+              }
               if (selectedHistoryId !== record.id) {
                 selectedHistoryId = record.id;
                 historyEntryState = Array.isArray(record.directScores) ? 'edit-select' : 'idle';
@@ -1630,6 +1747,17 @@
 
     function renderHistoryAnalysis() {
       const records = historyRecords.filter(record => analysisDistanceFilter === 'all' || (record.distance || '8m') === analysisDistanceFilter);
+      const analysisDates = records.map(record => {
+        const match = /^(\d{2})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(String(record.date || ''));
+        if (!match) return null;
+        const [, yy, mm, dd, hh, min] = match;
+        const date = new Date(2000 + Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(min));
+        if (date.getFullYear() !== 2000 + Number(yy) || date.getMonth() !== Number(mm) - 1 || date.getDate() !== Number(dd) || date.getHours() !== Number(hh) || date.getMinutes() !== Number(min)) return null;
+        return {time:date.getTime(), label:`${yy}/${mm}/${dd}`};
+      }).filter(Boolean).sort((a,b) => a.time - b.time);
+      document.querySelector('#analysis-date-range').textContent = analysisDates.length
+        ? `${analysisDates[0].label} ～ ${analysisDates[analysisDates.length - 1].label}`
+        : '--/--/-- ～ --/--/--';
       const rndAverageScores = [];
       const gameTotalScores = [];
       let perfectCount = 0;
@@ -2173,15 +2301,28 @@
       return false;
     }
 
+    function hasUnrecordedBoardData() {
+      const hasShots = rounds.some(round => round.length > 0);
+      const hasNote = Boolean(gameNote && gameNote.trim());
+      if (!hasShots && !hasNote) return false;
+      return !currentScoreMatchesHistory();
+    }
+
+    function confirmDiscardUnrecordedBoardData() {
+      if (!hasUnrecordedBoardData()) return true;
+      return confirm('ScoreBoard上に未記録データが存在します。\n記録しないとデータが消失します。\n\nこのまま続行しますか？');
+    }
+
     function loadSelectedHistory() {
       const record = historyRecords.find(item => item.id === selectedHistoryId);
       if (!record) return;
+      if (!confirmDiscardUnrecordedBoardData()) return;
       shotEditUndoSnapshot = null;
       if (analysisMode) finishAnalysisMode();
       analysisMode = false;
-      browsingMode = false;
+      browsingMode = true;
       analysisButton.setAttribute('aria-pressed', 'false');
-      browseButton.setAttribute('aria-pressed', 'false');
+      browseButton.setAttribute('aria-pressed', 'true');
       applyHistoryGame(record, true);
       if (!isFullGame(record.rounds, record.directScores)) {
         const lastRecordedRound = record.rounds.reduce((lastIndex, round, index) => round.length > 0 ? index : lastIndex, -1);
@@ -2189,6 +2330,10 @@
         shots = rounds[currentRound];
       }
       showBoard();
+      // showBoard()は通常の履歴復帰では描写モードに戻すため、
+      // 今回の履歴選択では閲覧モードを改めて有効にする。
+      browsingMode = true;
+      browseButton.setAttribute('aria-pressed', 'true');
       draw();
     }
 
@@ -2786,9 +2931,10 @@
       const firstIncomplete = firstIncompleteRound();
       const isLastRound = currentRound === rounds.length - 1;
       nextButton.textContent = isLastRound ? '次のGameへ' : '次のRoundへ';
-      nextButton.disabled = analysisMode || browsingMode || (isLastRound
+      const browseCanStartNextRound = browsingMode && !isLastRound && shots.length === 5 && nextRound === firstIncomplete && rounds[nextRound].length === 0;
+      nextButton.disabled = analysisMode || (browsingMode && !browseCanStartNextRound) || (!browsingMode && (isLastRound
         ? !isFullGame(rounds)
-        : (shots.length !== 5 || nextRound >= rounds.length || (rounds[nextRound].length === 0 && nextRound !== firstIncomplete)));
+        : (shots.length !== 5 || nextRound >= rounds.length || (rounds[nextRound].length === 0 && nextRound !== firstIncomplete))));
       const recordedRounds = rounds.filter(round => round.length > 0).length;
       analysisButton.textContent = analysisMode ? '解除' : '分析';
       analysisButton.disabled = !analysisMode && !(shots.length === 5 && recordedRounds >= 2);
@@ -3097,7 +3243,18 @@
       draw();
     });
     nextButton.addEventListener('click', () => {
-      if (analysisMode || browsingMode) return;
+      if (analysisMode) return;
+      if (browsingMode) {
+        const nextRoundFromBrowse = currentRound + 1;
+        if (nextRoundFromBrowse < rounds.length && shots.length === 5 && nextRoundFromBrowse === firstIncompleteRound() && rounds[nextRoundFromBrowse].length === 0) {
+          browsingMode = false;
+          currentRound = nextRoundFromBrowse;
+          shots = rounds[currentRound];
+          browseButton.setAttribute('aria-pressed', 'false');
+          draw();
+        }
+        return;
+      }
       markCurrentRoundComplete();
       shotEditUndoSnapshot = null;
       if (currentRound === rounds.length - 1) {
@@ -3113,6 +3270,7 @@
     });
     clearRoundButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
+      if (!confirmDiscardUnrecordedBoardData()) return;
       if (!confirm(`Rnd.${currentRound + 1}を削除し、以降のRoundを繰り上げます。よろしいですか？`)) return;
       shotEditUndoSnapshot = null;
       rounds.splice(currentRound, 1);
@@ -3123,6 +3281,7 @@
     });
     clearAllButton.addEventListener('click', () => {
       if (analysisMode || browsingMode) return;
+      if (!confirmDiscardUnrecordedBoardData()) return;
       if (!confirm('Score Board上の全Roundを消去します。履歴表に保存済みのデータは残ります。よろしいですか？')) return;
       shotEditUndoSnapshot = null;
       completedRounds.clear();
