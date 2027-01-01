@@ -162,11 +162,11 @@
     .history-analysis-overlay[hidden] { display:none; }
     .history-analysis-panel { width:min(560px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:12px 12px 14px; border:2px solid #e32636; border-radius:12px; background:#fff; box-shadow:0 8px 28px #0005; }
     .analysis-date-range { margin:0 0 7px; text-align:center; font-family:inherit; font-size:clamp(18px,4.8vw,24px); line-height:1.2; font-weight:800; color:#111; }
-    .analysis-stats { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(16px,4.1vw,21px); }
+    .analysis-stats { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(17px,4.8vw,22px); }
     .analysis-stats th,.analysis-stats td { border:1px solid #438b35; padding:5px 1px; text-align:center; white-space:nowrap; }
     .analysis-stats thead th { background:#dcefd5; color:#111; font-weight:800; }
-    .analysis-stats thead th:first-child { width:31%; padding:0; }
-    .analysis-stats thead th:not(:first-child) { width:23%; }
+    .analysis-stats thead th:first-child { width:34%; padding:0; }
+    .analysis-stats thead th:not(:first-child) { width:22%; }
     .analysis-stats tbody th { text-align:center; padding:5px 1px; background:#dcefd5; color:#111; }
     .analysis-stats .count-cell { color:#111; font-weight:800; text-align:center !important; }
     .analysis-stats .metric-cell { color:#111; font-weight:800; text-align:center !important; }
@@ -184,7 +184,7 @@
     .analysis-counts .count-label { grid-column:1; white-space:nowrap; }
     .analysis-counts .count-equals { grid-column:2; text-align:center; }
     .analysis-counts .count-value { grid-column:3; display:block; min-width:0; text-align:center; white-space:nowrap; }
-    .analysis-counts .count-rate { grid-column:4; padding-left:8px; color:#111; font-size:.82em; font-weight:500; white-space:nowrap; }
+    .analysis-counts .count-rate { grid-column:4; display:block; width:100%; box-sizing:border-box; padding-left:8px; color:#111; font-size:.82em; font-weight:500; white-space:nowrap; text-align:right; }
     .analysis-counts .game-count-label { color:#111; }
     .analysis-counts .perfect { color:#087bd1; }
     .analysis-counts .red { color:#e32636; }
@@ -461,7 +461,7 @@
         <table class="analysis-stats" aria-label="Rnd・Game分析">
           <thead><tr><th><button id="analysis-distance-button" type="button" aria-label="距離フィルター">range</button></th><th>max.</th><th>avg.</th><th>min.</th></tr></thead>
           <tbody>
-            <tr><th>Rnd anl.</th><td id="analysis-rnd-max" class="metric-cell">--.-</td><td id="analysis-rnd-avg" class="metric-cell">--.-</td><td id="analysis-rnd-min" class="metric-cell">--.-</td></tr>
+            <tr><th>Round anl.</th><td id="analysis-rnd-max" class="metric-cell">--.-</td><td id="analysis-rnd-avg" class="metric-cell">--.-</td><td id="analysis-rnd-min" class="metric-cell">--.-</td></tr>
             <tr><th>Game anl.</th><td id="analysis-game-max" class="metric-cell">---</td><td id="analysis-game-avg" class="metric-cell">---.-</td><td id="analysis-game-min" class="metric-cell">---</td></tr>
           </tbody>
         </table>
