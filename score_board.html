@@ -1748,8 +1748,18 @@
       separator.className = 'history-note-menu-separator';
       separator.setAttribute('role', 'separator');
       historyNoteMenu.append(separator);
-      const notes = Array.from(new Set(historyRecords.map(record => record.note || '').filter(note => note.trim() !== ''))).slice(0, 10);
+      const allNotes = Array.from(new Set(historyRecords.map(record => record.note || '').filter(note => note.trim() !== '')));
+      const notes = allNotes.slice(0, 10);
       notes.forEach(note => addOption(note, 'exact', note));
+      if (allNotes.length > 10) {
+        const more = document.createElement('div');
+        more.className = 'history-distance-option';
+        more.textContent = '　︙';
+        more.setAttribute('aria-hidden', 'true');
+        more.style.textAlign = 'left';
+        more.style.cursor = 'default';
+        historyNoteMenu.append(more);
+      }
       const rect = historyNoteHeader.getBoundingClientRect();
       const menuWidth = Math.min(220, Math.max(150, window.innerWidth - 8));
       historyNoteMenu.style.width = `${menuWidth}px`;
