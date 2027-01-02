@@ -196,6 +196,7 @@
     .direct-distance-menu { min-width:88px; width:88px; max-height:60vh; overflow:auto; }
     .history-distance-option { display:block; width:100%; padding:9px 12px; border:0; border-radius:4px; background:#fff; color:var(--ink); font-size:16px; line-height:1.2; text-align:left; white-space:nowrap; }
     .history-distance-option[aria-selected="true"] { background:#fff2a8; color:#c62828; }
+    .history-note-menu-separator { height:0; margin:5px 8px; border:0; border-top:1px solid #9a9a9a; }
     .history-note-search-row { display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box; padding:5px; }
     .history-note-search-row input { flex:1 1 0; width:0; min-width:0; box-sizing:border-box; padding:6px; border:1px solid #888; border-radius:4px; font-size:16px; }
     .history-note-search-row button { flex:0 0 auto; white-space:nowrap; padding:5px 8px; border:1px solid #888; border-radius:4px; background:#eee; color:#222; font-size:14px; }
@@ -291,7 +292,7 @@
     <div id="zoom-stage-shell">
       <div id="zoom-stage">
     <header>
-      <div class="credit">ver.3.1　by Ken.Ishida</div>
+      <div class="credit">ver.3.2　by Ken.Ishida</div>
       <div class="eyebrow">SPORTS WELLNESS FUKIYA</div>
       <div class="title-row">
         <a class="back-link" href="index.html" aria-label="Circle Timerへ戻る" title="Circle Timerへ戻る">
@@ -1738,11 +1739,15 @@
       });
       historyNoteMenu.append(search);
       addOption('すべて', 'all', '');
-      addOption('Best 5', 'best5', '');
-      addOption('Latest 5 Games', 'latest5', '');
       addOption('■', 'color', '#111111', '#111111');
       addOption('■', 'color', '#e32636', '#e32636');
       addOption('■', 'color', '#0000ff', '#0000ff');
+      addOption('Best 5', 'best5', '');
+      addOption('Latest 5 Games', 'latest5', '');
+      const separator = document.createElement('div');
+      separator.className = 'history-note-menu-separator';
+      separator.setAttribute('role', 'separator');
+      historyNoteMenu.append(separator);
       const notes = Array.from(new Set(historyRecords.map(record => record.note || '').filter(note => note.trim() !== ''))).slice(0, 10);
       notes.forEach(note => addOption(note, 'exact', note));
       const rect = historyNoteHeader.getBoundingClientRect();
