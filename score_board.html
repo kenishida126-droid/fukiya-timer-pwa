@@ -448,7 +448,7 @@
     <div class="history-table-wrap">
       <table id="history-table" aria-label="保存したスコア履歴">
         <colgroup><col style="width:28px"><col style="width:36px"><col style="width:36px"><col style="width:36px"><col style="width:36px"><col style="width:36px"><col style="width:36px"><col style="width:48px"><col style="width:56px"><col style="width:52px"><col style="width:120px"><col style="width:176px"></colgroup>
-        <thead><tr><th>G</th><th>1R</th><th>2R</th><th>3R</th><th>4R</th><th>5R</th><th>6R</th><th>合計</th><th>avg.</th><th>距離</th><th>日　時</th><th>備　考</th></tr></thead>
+        <thead><tr><th>G</th><th>1R</th><th>2R</th><th>3R</th><th>4R</th><th>5R</th><th>6R</th><th>合計</th><th>avg.</th><th>距離</th><th>日　時</th><th>備　考（Note）</th></tr></thead>
         <tbody id="history-rows"></tbody>
       </table>
       <p id="history-empty" class="history-empty" hidden>履歴はまだありません</p>
@@ -1176,7 +1176,18 @@
       if (historyNoteColorFilter !== 'all') {
         visibleRecords = visibleRecords.filter(item => (item.record.noteColor || '#111111') === historyNoteColorFilter);
       }
-      if (historyTotalSortDescending) {
+      if (historyNoteFilter.type === 'best5') {
+        // 現在有効な距離・備考文字列・色フィルターを適用した後、完成Gameの合計点上位5件を表示。
+        visibleRecords = visibleRecords
+          .filter(item => isFullGame(item.record.rounds, item.record.directScores))
+          .sort((a, b) => summarizeRounds(b.record.rounds, b.record.directScores).total - summarizeRounds(a.record.rounds, a.record.directScores).total
+            || historyDateSortValue(a.record) - historyDateSortValue(b.record) || a.originalIndex - b.originalIndex)
+          .slice(0, 5);
+      } else if (historyNoteFilter.type === 'latest5') {
+        // 日付順に並んだ対象Gameから直近5件を抽出し、表では古い順に表示。
+        visibleRecords = visibleRecords.slice(-5);
+      }
+      if (historyTotalSortDescending && historyNoteFilter.type !== 'best5' && historyNoteFilter.type !== 'latest5') {
         // 合計点Sortの対象は6Rnd.すべて完成したGameのみ。
         // 6Rnd.未満または未完成Gameは、日付順のまま表の下部に残す。
         const fullGames = visibleRecords.filter(item => isFullGame(item.record.rounds, item.record.directScores));
@@ -1614,8 +1625,14 @@
       historyEmpty.hidden = visibleRecords.length > 0 || historyEntryState === 'new-select' || Boolean(directDraft && directDraft.isNew);
       document.querySelector('#history-table').hidden = false;
       historyDistanceHeader.classList.toggle('active', historyDistanceFilter !== 'all');
+      const historyNoteHeading = historyNoteFilter.type === 'best5' ? 'Best 5'
+        : historyNoteFilter.type === 'latest5' ? 'Latest 5 Games' : '備　考（Note）';
+      historyNoteHeader.textContent = historyNoteHeading;
       historyNoteHeader.classList.toggle('active', historyNoteFilter.type !== 'all' || historyNoteColorFilter !== 'all');
-      historyNoteHeader.setAttribute('aria-label', historyNoteFilter.type === 'all' && historyNoteColorFilter === 'all' ? '備考でフィルター' : `備考フィルター：${historyNoteColorFilter !== 'all' ? ({'#111111':'黒','#e32636':'赤','#0000ff':'青'}[historyNoteColorFilter] || '') : ''}${historyNoteFilter.type !== 'all' ? historyNoteFilter.value : ''}`);
+      historyNoteHeader.setAttribute('aria-label', historyNoteFilter.type === 'best5' ? 'Best 5フィルター：合計点上位5Game'
+        : historyNoteFilter.type === 'latest5' ? 'Latest 5 Gamesフィルター：直近5Game'
+        : historyNoteFilter.type === 'all' && historyNoteColorFilter === 'all' ? '備　考（Note）でフィルター'
+        : `備　考（Note）フィルター：${historyNoteColorFilter !== 'all' ? ({'#111111':'黒','#e32636':'赤','#0000ff':'青'}[historyNoteColorFilter] || '') : ''}${historyNoteFilter.type !== 'all' ? historyNoteFilter.value : ''}`);
       historyFilterIndicator.hidden = false;
       historyFilterIndicator.classList.toggle('active', historyDistanceFilter !== 'all' || historyTotalSortDescending || historyNoteFilter.type !== 'all' || historyNoteColorFilter !== 'all');
       historyTotalHeader.classList.toggle('active', historyTotalSortDescending);
@@ -1691,6 +1708,9 @@
           } else if (type === 'color') {
             historyNoteFilter = {type:'all', value:''};
             historyNoteColorFilter = value;
+          } else if (type === 'best5' || type === 'latest5') {
+            // Best 5 / Latest 5は距離・備考色など既存の絞り込み条件を維持して重ねる。
+            historyNoteFilter = {type, value:''};
           } else {
             historyNoteColorFilter = 'all';
             historyNoteFilter = {type, value};
@@ -1718,6 +1738,8 @@
       });
       historyNoteMenu.append(search);
       addOption('すべて', 'all', '');
+      addOption('Best 5', 'best5', '');
+      addOption('Latest 5 Games', 'latest5', '');
       addOption('■', 'color', '#111111', '#111111');
       addOption('■', 'color', '#e32636', '#e32636');
       addOption('■', 'color', '#0000ff', '#0000ff');
