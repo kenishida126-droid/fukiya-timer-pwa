@@ -180,11 +180,11 @@
     #analysis-distance-button::before { content:"◤"; position:absolute; top:0; left:2px; color:#557b4a; font-size:10px; line-height:1; }
     #analysis-distance-button.active { background:#fff2a8; color:#c62828; }
     #analysis-distance-button.active::before { color:#c62828; }
-    .analysis-counts { display:grid; grid-template-columns:max-content 1.1em minmax(2.2em,max-content) max-content; column-gap:0; justify-content:start; margin:7px 0 0 18px; font-size:clamp(17px,4.8vw,22px); line-height:1.3; font-weight:800; }
+    .analysis-counts { display:grid; grid-template-columns:max-content 1.1em minmax(2.2em,max-content) 7em; column-gap:0; justify-content:start; margin:7px 0 0 18px; font-size:clamp(17px,4.8vw,22px); line-height:1.3; font-weight:800; }
     .analysis-counts .count-label { grid-column:1; white-space:nowrap; }
     .analysis-counts .count-equals { grid-column:2; text-align:center; }
     .analysis-counts .count-value { grid-column:3; display:block; min-width:0; text-align:center; white-space:nowrap; }
-    .analysis-counts .count-rate { grid-column:4; display:block; width:100%; box-sizing:border-box; padding-left:8px; color:#111; font-size:.82em; font-weight:500; white-space:nowrap; text-align:right; }
+    .analysis-counts .count-rate { grid-column:4; display:flex; align-items:baseline; justify-content:flex-start; gap:.35em; width:7em; box-sizing:border-box; padding-left:8px; color:#111; font-size:.82em; font-weight:500; white-space:nowrap; text-align:left; }
     .analysis-counts .game-count-label { color:#111; }
     .analysis-counts .perfect { color:#087bd1; }
     .analysis-counts .red { color:#e32636; }
@@ -283,7 +283,7 @@
     #zoom-stage .card { padding-bottom:0; }
     #zoom-stage-lower { padding-top:0; }
 
-      .analysis-counts .count-rate-value { display:inline-block; width:2.5em; box-sizing:border-box; text-align:right; font-size:1.219512em; font-weight:800; font-variant-numeric:tabular-nums; color:inherit; }
+      .analysis-counts .count-rate-value { display:block; flex:0 0 3.2em; width:3.2em; box-sizing:border-box; text-align:right; font-size:1.219512em; font-weight:800; font-variant-numeric:tabular-nums; color:inherit; }
   </style>
 </head>
 <body>
@@ -1869,7 +1869,7 @@
         const amount = completedGames.filter(record => predicate(summarizeRounds(record.rounds, record.directScores).total)).length;
         document.querySelector(`#analysis-${key}`).textContent = String(amount);
         const rate = gameCount ? Math.round(amount / gameCount * 100) : 0;
-        document.querySelector(`#analysis-${key}-rate .count-rate-value`).textContent = `${rate < 10 ? '\u00A0' : ''}${rate}%`;
+        document.querySelector(`#analysis-${key}-rate .count-rate-value`).textContent = `${rate}%`;
       });
     }
 
